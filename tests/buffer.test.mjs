@@ -73,3 +73,21 @@ test('post apagado no Buffer vira erro; o falso "não está mais" da 0.2.0 se co
   Object.assign(i.redes.instagram, { estado: 'erro', erro: 'O post não está mais no Buffer.' }); o.p.gravar(); o.p = o.abrir(); await o.p.conferir();
   assert.deepEqual(estados(o.p.item(i.id)), { instagram: 'publicado', x: 'erro' }); assert.equal(o.p.item(i.id).redes.instagram.erro, undefined); assert.equal(o.f.criados, 2, 'conferir nunca cria post');
 });
+test('YouTube com limite por dia: só ele vai para a próxima vaga; as outras redes saem na hora', async t => {
+  const o = await novo(t); o.f.limites.cy = 1; const um = async m => { const i = o.p.preparar(o.pedido(m)); await o.p.programar(i.id); return i; }, yt = i => i.redes.youtube.quando;
+  const a = await um(), b = await um(), c = await um(); assert.equal(yt(a), '2026-12-28T15:00:00.000Z'); assert.equal(a.redes.youtube.limite, undefined); assert.equal(yt(b), '2026-12-29T15:10:00.000Z'); assert.equal(b.redes.youtube.limite, 1); assert.equal(yt(c), '2026-12-30T15:20:00.000Z');
+  for (const i of [a, b, c]) { assert.deepEqual(estados(i), { instagram: 'programado', x: 'programado', youtube: 'programado' }); assert.equal(i.redes.instagram.quando, '2026-12-28T15:00:00.000Z'); } assert.equal(o.marcados.at(-1)[1], '2026-12-30T15:20:00.000Z', 'a agenda da série leva a data real');
+  assert.equal(yt(await um({ quando: '2027-01-05T12:00:00Z' })), '2027-01-05T12:00:00.000Z', 'dia livre não muda');
+  assert.equal(o.f.criados, 12, 'nenhuma tentativa recusada');
+});
+test('YouTube: post feito direto na rede não ocupa a vaga; sem a consulta do limite, a recusa passa para o dia seguinte', async t => {
+  const o = await novo(t); o.f.limites.cy = 1; o.f.posts.push({ id: 'n1', via: 'network', input: {}, channelId: 'cy', text: 'z', status: 'sent', dueAt: '2026-12-28T14:00:00Z', sentAt: '2026-12-28T14:00:00Z' });
+  const i = o.p.preparar(o.pedido({ redes: ['youtube'] })); await o.p.programar(i.id); assert.equal(i.redes.youtube.quando, '2026-12-28T15:00:00.000Z');
+  o.f.modo.semLimite = true; const j = o.p.preparar(o.pedido({ redes: ['youtube'] })); await o.p.programar(j.id); assert.equal(j.redes.youtube.estado, 'programado'); assert.equal(j.redes.youtube.quando, '2026-12-30T15:00:00.000Z'); assert.equal(j.redes.youtube.erro, undefined);
+});
+test('YouTube recusado antes, com a hora já passada: tentar de novo acha a vaga e não repete as outras', async t => {
+  const o = await novo(t); o.f.limites.cy = 1; const a = o.p.preparar(o.pedido()); await o.p.programar(a.id); const b = o.p.preparar(o.pedido({ quando: '2026-12-28T20:00:00Z' })); await o.p.programar(b.id);
+  o.f.posts = o.f.posts.filter(p => p.id !== b.redes.youtube.post); b.redes.youtube = { estado: 'erro', quando: b.quando, erro: 'limite' }; o.t = new Date('2026-12-28T21:00:00Z'); const n = o.f.posts.length;
+  await o.p.programar(b.id); assert.equal(b.redes.youtube.estado, 'programado'); assert.equal(b.redes.youtube.quando, '2026-12-29T15:10:00.000Z'); assert.equal(o.f.posts.length, n + 1);
+  const c = o.p.preparar(o.pedido({ redes: ['youtube'], quando: '2026-12-28T20:00:00Z' })); await assert.rejects(o.p.programar(c.id), /2 minutos/, 'post novo no passado continua recusado');
+});

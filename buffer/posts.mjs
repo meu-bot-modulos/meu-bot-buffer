@@ -6,6 +6,8 @@ export const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max
 export const CATEGORIAS = ['1', '2', '10', '15', '17', '19', '20', '22', '23', '24', '25', '26', '27', '28', '29'];
 const EXTENSOES = /\.(mp4|mov|m4v|webm)$/i, MAX_VIDEO = 1024 ** 3;
 const ASSET_VALE = 6 * 86400_000;   // o Buffer apaga em 7 dias o arquivo que nenhum post usa
+const UM_DIA = 24 * 3600_000, INTERVALO = UM_DIA + 10 * 60_000; // o limite por dia do Buffer conta 24 horas corridas; 10 min de folga
+const LIMITE_DIA = /maximum number of posts .* in a day/i;
 const NO_AR = ['programado', 'publicado'], INCERTO = ['criando', 'duvida'], SUMIU = 'O post não está mais no Buffer.';
 export const casa = p => p.replace(/^~(?=\/|$)/, os.homedir());
 
@@ -70,14 +72,14 @@ export class Posts {
     return { redes, quando: quando.toISOString(), titulo, textos, canais, categoria: CATEGORIAS.includes(p.categoria) ? p.categoria : '22', tiktok: { ia: p.tiktok?.ia === true, proprio: p.tiktok?.proprio === true } };
   }
   /** Os problemas que o Buffer ou a rede recusariam. Lista vazia = pode programar. */
-  problemas(d, redes = Object.keys(d.redes).filter(r => !NO_AR.includes(d.redes[r].estado))) {
+  problemas(d, redes = Object.keys(d.redes).filter(r => !NO_AR.includes(d.redes[r].estado)), horas = {}) {
     const out = [];
     for (const r of redes) { const n = tamanho(r, d.textos[r]); if (n > REDES[r].max) out.push(`${REDES[r].nome}: a legenda tem ${n} caracteres e o limite é ${REDES[r].max}.`); }
     if (redes.includes('youtube')) {
       if (!d.titulo) out.push('YouTube: falta o título.'); else if (d.titulo.length > 100) out.push(`YouTube: o título tem ${d.titulo.length} caracteres e o limite é 100.`);
       if (/[<>]/.test(d.titulo + d.textos.youtube)) out.push('YouTube: o título e a descrição não podem ter < nem >.');
     }
-    if (new Date(d.quando) - this.agora() < 2 * 60_000) out.push('A hora precisa ser pelo menos 2 minutos à frente.');
+    if (redes.some(r => new Date(horas[r] || d.quando) - this.agora() < 2 * 60_000)) out.push('A hora precisa ser pelo menos 2 minutos à frente.');
     return out;
   }
   preparar(p) {
@@ -124,6 +126,20 @@ export class Posts {
     if (rede === 'tiktok') return { tiktok: { isAiGenerated: !!i.tiktok?.ia, isBrandOrganic: !!i.tiktok?.proprio } }; // os avisos que o TikTok exige
     return null;
   }
+  /** O YouTube tem limite de posts por dia no Buffer (1 no plano grátis): a primeira hora, a partir da pedida, em que cabe mais um. */
+  async vagaYoutube(i, { id: canal, org }) {
+    // tentar de novo depois da hora: se as outras redes já foram, o YouTube sai assim que der
+    const cedo = +this.agora() + 10 * 60_000, base = +new Date(i.quando) < cedo && Object.values(i.redes).some(r => NO_AR.includes(r.estado)) ? cedo : +new Date(i.quando);
+    if (base - this.agora() < 2 * 60_000) return { quando: i.quando }; // hora passada: quem avisa é a conferência
+    try {
+      const limite = await this.api.limiteDia({ org, canal, quando: new Date(base).toISOString() }); if (!limite) return { quando: new Date(base).toISOString() };
+      const { posts } = await this.api.posts({ org, canal, desde: new Date(base - 2 * UM_DIA).toISOString() });
+      // o que foi postado direto no YouTube (via "network") não conta
+      const horas = posts.filter(p => p.via !== 'network' && !['draft', 'error'].includes(p.status)).map(p => +new Date(p.sentAt || p.dueAt));
+      const vaga = [base, ...horas.map(h => h + INTERVALO)].filter(h => h >= base).sort((a, b) => a - b).find(c => horas.filter(h => Math.abs(h - c) < INTERVALO).length < limite);
+      return { quando: new Date(vaga).toISOString(), ...(vaga > base ? { limite } : {}) };
+    } catch { return { quando: new Date(base).toISOString() }; } // sem a resposta, segue: se o Buffer recusar pelo limite, a criação passa para o dia seguinte
+  }
   /** Envia o vídeo uma vez e cria um post em cada rede que ainda falta. Só a página chama isto. */
   async programar(id) {
     const i = this.item(id); if (this.enviando.has(id)) throw new Error('Este item já está sendo enviado.');
@@ -146,7 +162,8 @@ export class Posts {
         else throw new Error(`${REDES[r].nome}: não deu para saber se o post já existe. Confira no Buffer.`);
       }
       const criar = falta.filter(r => i.redes[r].estado !== 'programado'); if (!criar.length) return i;
-      const ruins = this.problemas(i, criar); if (ruins.length) throw new Error(ruins.join(' '));
+      const vaga = criar.includes('youtube') ? await this.vagaYoutube(i, canal.youtube) : null;
+      const ruins = this.problemas(i, criar, vaga ? { youtube: vaga.quando } : {}); if (ruins.length) throw new Error(ruins.join(' '));
       if (criar.includes('youtube') && i.serie && this.serie.ocupado(i.serie)) throw new Error(`YouTube: o ${i.serie} já está programado ou publicado na agenda. Desmarque o YouTube.`);
       const s = fs.statSync(i.arquivo, { throwIfNoEntry: false }); if (!s) throw new Error('O arquivo do vídeo não está mais no lugar.');
       const marca = `${s.size}-${Math.round(s.mtimeMs)}`; i.assets ??= {};
@@ -158,8 +175,16 @@ export class Posts {
           this.gravar();
         }
         this.enviando.set(id, `Programando no ${REDES[r].nome}`);
-        const t = { estado: 'criando', canal: c, conta: canal[r].nome, org, texto: i.textos[r], quando: i.quando, tentativa: this.agora().toISOString() }; i.redes[r] = t; this.gravar();
-        try { t.post = await this.api.criarPost({ canal: c, org, texto: t.texto, quando: t.quando, asset: a.id, metadata: this.metadata(r, i) }); t.estado = 'programado'; }
+        const t = { estado: 'criando', canal: c, conta: canal[r].nome, org, texto: i.textos[r], quando: i.quando, tentativa: this.agora().toISOString(), ...(r === 'youtube' ? vaga : {}) }; i.redes[r] = t; this.gravar();
+        const criarPost = () => this.api.criarPost({ canal: c, org, texto: t.texto, quando: t.quando, asset: a.id, metadata: this.metadata(r, i) });
+        try {
+          for (let dias = 0; !t.post; dias++) {
+            try { t.post = await criarPost(); }
+            // recusa clara pelo limite do dia: nada foi criado, então passa para o dia seguinte
+            catch (e) { if (r !== 'youtube' || e.incerto || !LIMITE_DIA.test(e.message) || dias >= 3) throw e; t.quando = new Date(+new Date(t.quando) + UM_DIA).toISOString(); t.limite ??= 1; this.gravar(); }
+          }
+          t.estado = 'programado';
+        }
         catch (e) { t.estado = e.incerto ? 'duvida' : 'erro'; t.erro = e.incerto ? 'O Buffer não confirmou. Clique em Tentar de novo: antes de repetir, eu procuro o post lá.' : e.message; }
         this.gravar(); if (r === 'youtube' && t.estado === 'programado') this.marcarSerie(i, t.quando);
       }

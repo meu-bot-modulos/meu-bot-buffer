@@ -1,7 +1,7 @@
 // Um Buffer de mentira, só em 127.0.0.1. `modo` troca o comportamento de cada pedido.
 import http from 'node:http';
 export async function bufferFalso(porta = 0) {
-  const f = { chave: 'chave-boa', posts: [], envios: [], partes: 0, criados: 0, pedidos: 0, modo: {}, canais: [
+  const f = { chave: 'chave-boa', posts: [], envios: [], partes: 0, criados: 0, pedidos: 0, modo: {}, limites: {}, canais: [
     { id: 'ci', name: 'insta', displayName: 'Insta da casa', service: 'instagram', type: 'business' }, { id: 'cp', name: 'pessoal', displayName: 'Insta pessoal', service: 'instagram', type: 'profile' },
     { id: 'cx', name: 'xis', displayName: 'X da casa', service: 'twitter', type: 'profile' }, { id: 'cy', name: 'yt', displayName: 'Canal do cliente', service: 'youtube', type: 'channel' }, { id: 'ct', name: 'tt', displayName: 'TikTok da casa', service: 'tiktok', type: 'account' }] };
   // um segundo Buffer, com a própria chave: um não enxerga o outro
@@ -31,11 +31,14 @@ export async function bufferFalso(porta = 0) {
     const { query, variables: v } = JSON.parse(c.toString());
     if (query.includes('organizations')) return h(200, { data: { account: { organizations: [{ id: eu.org, name: 'org' }] } } });
     if (query.includes('channels(')) return h(200, { data: { channels: eu.canais.map(x => ({ isDisconnected: false, isLocked: false, isQueuePaused: false, ...x })) } });
+    if (query.includes('dailyPostingLimits')) { if (f.modo.semLimite) return h(400, { errors: [{ message: 'fora do ar' }] }); return h(200, { data: { dailyPostingLimits: v.i.channelIds.map(channelId => ({ channelId, limit: f.limites[channelId] ?? null })) } }); }
     if (query.includes('createPost')) {
       const i = v.i, m = f.modo[i.channelId]; f.criados++; if (!eu.canais.some(x => x.id === i.channelId)) return h(200, { data: { createPost: { message: 'canal de outra chave' } } }); if (m === 'recusa') return h(200, { data: { createPost: { message: 'Vídeo longo demais' } } });
       if (m === 'cheio') return h(200, { data: { createPost: { message: 'Limit reached: Scheduled posts limit reached.' } } });
       if (m === 'some') return req.socket.destroy();
-      const p = { id: `p${++n}`, input: i, channelId: i.channelId, text: i.text, status: 'scheduled', dueAt: i.dueAt, sentAt: null, externalLink: null, error: null }; f.posts.push(p);
+      // como o Buffer: recusa se já há posts dele (não os feitos direto na rede) nas 24 horas em volta
+      const L = f.limites[i.channelId]; if (L && f.posts.filter(p => p.channelId === i.channelId && p.via !== 'network' && Math.abs(new Date(p.dueAt) - new Date(i.dueAt)) <= 864e5).length >= L) return h(200, { data: { createPost: { message: `You have already scheduled the maximum number of posts YouTube allows in a day (${L}). Please consider scheduling this post for another day.` } } });
+      const p = { id: `p${++n}`, via: 'api', input: i, channelId: i.channelId, text: i.text, status: 'scheduled', dueAt: i.dueAt, sentAt: null, externalLink: null, error: null }; f.posts.push(p);
       if (m === 'perdida') return req.socket.destroy(); return h(200, { data: { createPost: { post: { id: p.id } } } });
     }
     if (query.includes('post(input')) { const p = f.posts.find(x => x.id === v.i.id && eu.canais.some(c => c.id === x.channelId)); if (!p) return h(200, { errors: [{ message: 'Post not found', extensions: { code: 'NOT_FOUND' } }], data: null }); const { input, channelId, ...post } = p; return h(200, { data: { post } }); }
