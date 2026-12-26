@@ -51,7 +51,7 @@ function faxina() {
   for (const v of listarVideos([RECEBIDOS], Infinity)) if (v.em < antigo && !emUso.has(v.id)) fs.rmSync(path.dirname(v.arquivo), { recursive: true, force: true });
 }
 let contas = null, falha = {};
-async function lerContas(fresco) { const k = api.marca(); if (fresco || !contas || contas.k !== k || contas.l.falhas.length || Date.now() - contas.em > 10 * 60_000) contas = { k, em: Date.now(), l: await api.canais() }; return contas.l; }
+async function lerContas(fresco) { const k = api.marca(); if (fresco || !contas || contas.k !== k || contas.l.falhas.length || Date.now() - contas.em > 60_000) contas = { k, em: Date.now(), l: await api.canais() }; return contas.l; }
 /** As chaves para a página: de quais contas é cada uma, sem a chave. */
 const listarChaves = (l, falhas) => { try { return api.todas().map(k => { const c = l.filter(x => x.chave === k.id).map(x => x.nome); return { id: k.id, contas: c.length ? c : k.contas || [], erro: falhas.some(f => f.id === k.id) }; }); } catch { return []; } };
 

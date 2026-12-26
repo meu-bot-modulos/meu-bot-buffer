@@ -1,5 +1,5 @@
 const el = id => document.getElementById(id), novo = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
-const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200, campo: 'Legenda do Instagram' }, x: { nome: 'X', servico: 'twitter', max: 280, campo: 'Texto do X' }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000, campo: 'Descrição do YouTube' }, tiktok: { nome: 'TikTok', servico: 'tiktok', max: 2200, campo: 'Legenda do TikTok' } };
+const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200, campo: 'Legenda do Instagram' }, x: { nome: 'X', servico: 'twitter', max: 280, campo: 'Texto do X' }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000, campo: 'Descrição do YouTube' }, tiktok: { nome: 'TikTok', servico: 'tiktok', max: 2200, campo: 'Legenda do TikTok' }, linkedin: { nome: 'LinkedIn', servico: 'linkedin', max: 3000, campo: 'Texto do LinkedIn' }, substack: { nome: 'Substack', servico: 'substack', max: 10000, campo: 'Nota do Substack' } };
 const AVISOS = { ia: 'Feito com inteligência artificial', proprio: 'Divulga o meu próprio negócio' };
 let contas = [], chaves = [], ultimas = {}, videos = [], editando = null, itens = [], tela = '';
 const pedir = async (rota, corpo) => { const r = await fetch('api/' + rota, corpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) } : {}), j = await r.json(); if (!r.ok) throw new Error(j.erro || `erro ${r.status}`); return j; };
@@ -25,6 +25,7 @@ function campo(id, rotulo, tag, max) {
 // Aproximado enquanto se digita; quem decide é o servidor, ao salvar.
 function tamanho(id, t) {
   if (id === 'texto-instagram') return t.length + (t.match(/\n/g) || []).length;
+  if (id === 'texto-linkedin') return t.replace(/https?:\/\/\S+/g, 'x'.repeat(24)).length;
   if (id !== 'texto-x') return t.length;
   let n = 0; t = t.replace(/https?:\/\/\S+/g, () => { n += 23; return ''; });
   for (const { segment: s } of new Intl.Segmenter('pt').segment(t)) n += /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s) ? 2 : [...s].length; return n;

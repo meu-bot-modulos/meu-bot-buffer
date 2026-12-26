@@ -5,7 +5,7 @@ export async function bufferFalso(porta = 0) {
     { id: 'ci', name: 'insta', displayName: 'Insta da casa', service: 'instagram', type: 'business' }, { id: 'cp', name: 'pessoal', displayName: 'Insta pessoal', service: 'instagram', type: 'profile' },
     { id: 'cx', name: 'xis', displayName: 'X da casa', service: 'twitter', type: 'profile' }, { id: 'cy', name: 'yt', displayName: 'Canal do cliente', service: 'youtube', type: 'channel' }, { id: 'ct', name: 'tt', displayName: 'TikTok da casa', service: 'tiktok', type: 'account' }] };
   // um segundo Buffer, com a própria chave: um não enxerga o outro
-  f.outro = { chave: 'chave-dois', org: 'o2', canais: [{ id: 'cx2', name: 'xis2', displayName: 'X do outro Buffer', service: 'twitter', type: 'profile' }] };
+  f.outro = { chave: 'chave-dois', org: 'o2', canais: [{ id: 'cx2', name: 'xis2', displayName: 'X do outro Buffer', service: 'twitter', type: 'profile' }, { id: 'cl2', name: 'li', displayName: 'LinkedIn do outro Buffer', service: 'linkedin', type: 'profile' }, { id: 'cs2', name: 'sub', displayName: 'Substack do outro Buffer', service: 'substack', type: 'profile' }] };
   const up = new Map(); let n = 0;
   const s = http.createServer(async (req, res) => {
     const b = []; for await (const d of req) b.push(d); const c = Buffer.concat(b), h = (s, o, x = {}) => { res.writeHead(s, { 'content-type': 'application/json', ...x }); res.end(o === null ? undefined : JSON.stringify(o)); };
