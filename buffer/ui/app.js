@@ -10,7 +10,7 @@ const paraCampo = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString()
 // — formulário —
 for (const [r, x] of Object.entries(REDES)) {
   const marca = novo('input', { type: 'checkbox', id: `usa-${r}` }), conta = novo('select', { id: `conta-${r}`, ariaLabel: `Conta do ${x.nome}` });
-  el('redes').append(novo('div', { className: 'rede' }, novo('label', {}, marca, x.nome), conta)); marca.onchange = desenhar;
+  el('redes').append(novo('div', { className: 'rede', id: `rede-${r}` }, novo('label', {}, marca, x.nome), conta)); marca.onchange = desenhar;
   const campos = novo('div', { id: `campos-${r}` });
   if (r === 'youtube') campos.append(campo('titulo', 'Título do YouTube', 'input', 100));
   campos.append(campo(`texto-${r}`, x.campo, 'textarea', x.max));
@@ -35,7 +35,10 @@ function encherContas(escolhidas = {}) {
     const s = el(`conta-${r}`), l = contas.filter(c => c.servico === x.servico), antes = escolhidas[r] || s.value || ultimas[r] || '';
     s.replaceChildren(novo('option', { value: '', textContent: l.length ? 'Escolha a conta' : 'Nenhuma conta no Buffer' }), ...l.map(c => novo('option', { value: c.id, textContent: c.nome + (c.desconectado ? ' (desconectada)' : c.travado ? ' (travada)' : c.pausado ? ' (fila pausada)' : '') })));
     s.value = l.some(c => c.id === antes) ? antes : ''; s.disabled = !l.length;
+    // Rede sem conta não aparece; só fica se o rascunho aberto já a usa, para dar para desmarcar.
+    el(`rede-${r}`).hidden = !l.length && !el(`usa-${r}`).checked;
   }
+  el('sem-redes').hidden = Object.keys(REDES).some(r => !el(`rede-${r}`).hidden);
 }
 const mostrarDia = () => { const d = new Date(el('quando').value); el('dia').textContent = Number.isNaN(+d) ? '' : quandoTexto(d); };
 el('quando').oninput = mostrarDia;
