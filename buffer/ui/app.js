@@ -1,7 +1,7 @@
 const el = id => document.getElementById(id), novo = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
 const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200, campo: 'Legenda do Instagram' }, x: { nome: 'X', servico: 'twitter', max: 280, campo: 'Texto do X' }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000, campo: 'Descrição do YouTube' }, tiktok: { nome: 'TikTok', servico: 'tiktok', max: 2200, campo: 'Legenda do TikTok' } };
 const AVISOS = { ia: 'Feito com inteligência artificial', proprio: 'Divulga o meu próprio negócio' };
-let contas = [], ultimas = {}, videos = [], editando = null, itens = [], tela = '';
+let contas = [], chaves = [], ultimas = {}, videos = [], editando = null, itens = [], tela = '';
 const pedir = async (rota, corpo) => { const r = await fetch('api/' + rota, corpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) } : {}), j = await r.json(); if (!r.ok) throw new Error(j.erro || `erro ${r.status}`); return j; };
 const erro = m => { el('erro').hidden = !m; el('erro').textContent = m || ''; };
 const quandoTexto = iso => new Date(iso).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -89,6 +89,21 @@ async function atualizar() {
   const j = await pedir('estado'); itens = j.itens.filter(i => i.enviando || i.aviso || Object.values(i.redes).some(r => r.estado !== 'publicado')); ultimas = j.ultimas; const t = JSON.stringify([j, contas]); if (t === tela) return; tela = t;
   el('itens').replaceChildren(...(itens.length ? itens.map(cartao) : [novo('p', { className: 'nota', textContent: 'Nada na fila. Escolha um vídeo acima e salve.' })]));
 }
+// — os Buffers conectados: a chave entra e nunca volta à página —
+function encherChaves() {
+  el('chaves').replaceChildren(...chaves.map(k => novo('li', { className: k.erro ? 'erro' : '' }, novo('span', { textContent: `${k.contas.join(', ') || 'Sem contas conectadas'}${k.erro ? ' (o Buffer não aceitou esta chave agora)' : ''}` }),
+    k.id === 'principal' ? novo('span', { className: 'nota', textContent: 'chave da página Módulos' }) : novo('button', { type: 'button', className: 'leve', textContent: 'Remover', ariaLabel: `Remover a chave de ${k.contas.join(', ')}`, onclick: ev => tirarChave(ev, k) }))));
+}
+function avisoChave(m, ruim) { el('chave-aviso').textContent = m; el('chave-aviso').className = ruim ? 'erro' : 'ok'; }
+async function lerContas(fresco) { const c = await pedir(`contas${fresco ? '?fresco=1' : ''}`); contas = c.contas; chaves = c.chaves; erro(c.erro); encherContas(); encherChaves(); await atualizar(); }
+async function tirarChave(ev, k) {
+  if (!confirm(`Remover a chave de ${k.contas.join(', ')}? As redes desse Buffer saem desta página.`)) return;
+  ev.target.disabled = true; try { await pedir('chave-remover', { id: k.id }); avisoChave('Chave removida.'); await lerContas(true); } catch (e) { avisoChave(e.message, true); ev.target.disabled = false; }
+}
+el('form-chave').onsubmit = async ev => {
+  ev.preventDefault(); const chave = el('chave').value; el('adicionar').disabled = true; avisoChave('Conferindo no Buffer…');
+  try { const r = await pedir('chave', { chave }); el('chave').value = ''; avisoChave(`Adicionado: ${r.contas.join(', ')}.`); await lerContas(true); } catch (e) { avisoChave(e.message, true); } finally { el('adicionar').disabled = false; }
+};
 function encherVideos(escolher = '') {
   el('video').replaceChildren(novo('option', { value: '', textContent: videos.length ? 'Escolha o vídeo' : 'Nenhum vídeo ainda' }), ...videos.map(x => novo('option', { value: x.id, textContent: `${x.nome} (${Math.max(1, Math.round(x.bytes / 1048576))} MB)` })));
   el('video').value = escolher; el('video').onchange();
@@ -103,7 +118,7 @@ el('arquivo').onchange = () => {
 };
 (async () => {
   try {
-    const [v, c] = await Promise.all([pedir('videos'), pedir('contas'), atualizar()]); videos = v.videos; contas = c.contas; if (c.erro) erro(c.erro);
+    const [v, c] = await Promise.all([pedir('videos'), pedir('contas'), atualizar()]); videos = v.videos; contas = c.contas; chaves = c.chaves; if (c.erro) erro(c.erro); encherChaves();
     encherVideos();
     limpar(); await atualizar();
   } catch (e) { erro(e.message); }

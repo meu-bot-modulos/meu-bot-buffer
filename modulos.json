@@ -4,7 +4,7 @@
     "id": "buffer",
     "rotulo": "Buffer",
     "descricao": "Programe um vídeo no Instagram, no X, no YouTube Shorts e no TikTok de uma vez, pelo Buffer. Você escolhe o vídeo, revê a legenda de cada rede, confere a conta e clica em Programar.",
-    "versao": "0.2.1",
+    "versao": "0.3.0",
     "pasta": "buffer",
     "instalar": "instalar.sh",
     "desinstalar": "desinstalar.sh",
@@ -12,7 +12,7 @@
     "categoria": "Produtividade",
     "exemplos": ["Prepare o último vídeo no Buffer para amanhã às 12h.", "O que está programado no Buffer?"],
     "credenciais": [
-      { "chave": "BUFFER_API_KEY", "rotulo": "Chave do Buffer", "ajuda": "No Buffer: Settings, API. Ao criar a chave, marque a permissão de enviar mídia (assets:write)." }
+      { "chave": "BUFFER_API_KEY", "rotulo": "Chave do Buffer", "ajuda": "No Buffer: Settings, API. Ao criar a chave, marque a permissão de enviar mídia (assets:write). Tem redes em outro Buffer? Depois de ligar, adicione a chave dele na página do módulo." }
     ],
     "opcoes": [
       { "chave": "PASTAS", "rotulo": "Pastas dos vídeos", "tipo": "texto", "padrao": "~/Desktop/vídeos/flovatar/entregas/3-videos", "ajuda": "Pastas na máquina do módulo. Mais de uma: separe com ponto e vírgula. Vídeo que está no seu computador você envia pela página." },
@@ -26,7 +26,7 @@
         "Confira a conta de cada rede: o mesmo Buffer pode ter contas de outras pessoas ou clientes.",
         "No Instagram, a conta precisa ser comercial ou de criador. Em conta pessoal o Buffer só manda lembrete.",
         "Para cancelar ou mudar um post já programado, use o Buffer.",
-        "A chave dá acesso a todas as contas do seu Buffer. Ela fica guardada na máquina do módulo: numa máquina compartilhada, quem a administra a alcança."
+        "Cada chave dá acesso a todas as contas daquele Buffer. Ela fica guardada na máquina do módulo: numa máquina compartilhada, quem a administra a alcança."
       ],
       "texto": ["Escolha ou envie o vídeo, escreva a legenda, confira a conta e a hora, salve e clique em Programar. Quando o vídeo sai em todas as redes, ele some da lista sozinho."]
     },

@@ -129,7 +129,13 @@ export class Posts {
     this.enviando.set(id, 'Conferindo as contas no Buffer');
     try {
       const falta = Object.keys(i.redes).filter(r => !NO_AR.includes(i.redes[r].estado)); if (!falta.length) throw new Error('Todas as redes já foram programadas.');
-      const canais = await this.api.canais(), canal = Object.fromEntries(falta.map(r => [r, this.escolherCanal(r, canais, INCERTO.includes(i.redes[r].estado) ? i.redes[r].canal : i.canais[r])]));
+      const canais = await this.api.canais(), canal = {};
+      for (const r of falta) {
+        const pedido = INCERTO.includes(i.redes[r].estado) ? i.redes[r].canal : i.canais[r];
+        // conta de um Buffer que não respondeu: o motivo é a chave, não a conta
+        if (pedido && canais.falhas?.length && !canais.some(c => c.id === pedido)) throw new Error(`${REDES[r].nome}: ${canais.falhas.map(f => f.erro).join(' ')}`);
+        canal[r] = this.escolherCanal(r, canais, pedido);
+      }
       // 1º as dúvidas: o post pode já existir
       for (const r of falta.filter(x => INCERTO.includes(i.redes[x].estado))) {
         const t = i.redes[r], { posts, completo } = await this.api.posts({ org: canal[r].org, canal: canal[r].id, desde: new Date(Math.min(+new Date(t.quando), +new Date(t.tentativa)) - 86400_000).toISOString() });
@@ -152,7 +158,7 @@ export class Posts {
         }
         this.enviando.set(id, `Programando no ${REDES[r].nome}`);
         const t = { estado: 'criando', canal: c, conta: canal[r].nome, org, texto: i.textos[r], quando: i.quando, tentativa: this.agora().toISOString() }; i.redes[r] = t; this.gravar();
-        try { t.post = await this.api.criar({ canal: c, texto: t.texto, quando: t.quando, asset: a.id, metadata: this.metadata(r, i) }); t.estado = 'programado'; }
+        try { t.post = await this.api.criarPost({ canal: c, org, texto: t.texto, quando: t.quando, asset: a.id, metadata: this.metadata(r, i) }); t.estado = 'programado'; }
         catch (e) { t.estado = e.incerto ? 'duvida' : 'erro'; t.erro = e.incerto ? 'O Buffer não confirmou. Clique em Tentar de novo: antes de repetir, eu procuro o post lá.' : e.message; }
         this.gravar(); if (r === 'youtube' && t.estado === 'programado') this.marcarSerie(i, t.quando);
       }
@@ -164,18 +170,20 @@ export class Posts {
     try { this.serie.marcar(i.serie, quando); } catch (e) { i.aviso = `Programado, mas não consegui marcar o ${i.serie} na agenda: ${e.message}`; this.gravar(); }
   }
 
+  /** As organizações com post que ainda precisa da chave: programado, ou sem confirmação. */
+  pendentes() { return new Set(Object.values(this.e.itens).flatMap(i => Object.values(i.redes)).filter(r => r.estado === 'programado' || INCERTO.includes(r.estado)).map(r => r.org)); }
   vencidos() { const t = +this.agora() - 60_000; return Object.values(this.e.itens).flatMap(i => Object.entries(i.redes).filter(([, r]) => r.estado === 'programado' && +new Date(r.quando) <= t).map(([rede, r]) => ({ i, rede, r }))); }
-  /** Pergunta ao Buffer, pelo id, por cada post cuja hora já passou. */
+  /** Pergunta ao Buffer, pelo id, por cada post cuja hora já passou. Um Buffer que falha não segura os posts dos outros. */
   async conferir() {
-    const v = this.vencidos();
+    const v = this.vencidos(); let falhou = null;
     for (const { rede, r } of v) {
-      const p = await this.api.post(r.post);
+      let p; try { p = await this.api.post(r.post, r.org); } catch (e) { falhou ??= e; continue; }
       if (p?.status === 'sent') Object.assign(r, { estado: 'publicado', em: p.sentAt || r.quando, link: /^https:\/\//.test(p.externalLink || '') ? p.externalLink : null, erro: undefined });
       else if (p?.status === 'error') Object.assign(r, { estado: 'erro', erro: `${REDES[rede].nome} recusou: ${String(p.error?.message || 'sem motivo informado').slice(0, 300)}` });
       else if (p?.status === 'scheduled' && p.dueAt) r.quando = new Date(p.dueAt).toISOString(); // a pessoa mudou a hora no Buffer
       else if (!p) Object.assign(r, { estado: 'erro', erro: SUMIU });
       this.gravar();
     }
-    return v.length;
+    if (falhou) throw falhou; return v.length;
   }
 }

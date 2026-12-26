@@ -20,4 +20,13 @@
   </form>
   <h2>Na fila</h2>
   <div id="itens"></div>
+  <h2>Contas do Buffer</h2>
+  <p class="nota">Tem redes em outro Buffer? Adicione a chave dele: o mesmo vídeo sai nas redes de todos com um clique só em Programar.</p>
+  <ul id="chaves"></ul>
+  <form id="form-chave" class="chave" autocomplete="off">
+    <label for="chave">Chave de outro Buffer</label>
+    <div class="linha"><input id="chave" type="password" autocomplete="off" spellcheck="false" required aria-describedby="chave-ajuda"><button id="adicionar">Adicionar</button></div>
+    <p id="chave-ajuda" class="nota">No Buffer: Settings, API. Marque account:read, posts:read, posts:write, assets:read e assets:write.</p>
+    <p id="chave-aviso" role="status"></p>
+  </form>
 </main><script src="app.js"></script></body></html>

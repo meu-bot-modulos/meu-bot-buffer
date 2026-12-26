@@ -82,7 +82,7 @@ export class Api {
     } finally { fs.closeSync(f); }
   }
   /** Cria um post programado. Devolve o id. */
-  async criar({ canal, texto, quando, asset, metadata }) {
+  async criarPost({ canal, texto, quando, asset, metadata }) {
     const input = { channelId: canal, text: texto, schedulingType: 'automatic', mode: 'customScheduled', dueAt: quando, needsApproval: false, assets: [{ video: { id: asset } }], ...(metadata ? { metadata } : {}) };
     const r = (await this.gql('mutation($i: CreatePostInput!) { createPost(input: $i) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }', { i: input })).createPost;
     if (r?.post?.id) return r.post.id;

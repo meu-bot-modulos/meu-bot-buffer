@@ -7,6 +7,7 @@ Módulo do [meu-bot](https://agentesgrok.com) que programa um vídeo no **Instag
 1. No app, abra **Módulos** e, em **Meus módulos**, cole `diegofornalha/meu-bot-buffer` e clique em **Importar pelo link**.
 2. Confira a prévia e clique em **Instalar**.
 3. Cole a chave do Buffer (**Settings › API**, com a permissão de enviar mídia, `assets:write`), ligue o módulo e use **Testar conexão**.
+4. Tem redes em outro Buffer (por exemplo, o X)? Na página do módulo, em **Contas do Buffer**, adicione a chave dele. O mesmo vídeo sai nas redes de todos com um clique só.
 
 Pelo terminal: `npm run pagina` e abra http://127.0.0.1:8890.
 
@@ -19,6 +20,6 @@ Escolha um vídeo da máquina, ou envie um do seu computador, reveja a legenda e
 - No TikTok, marque na página se o vídeo foi feito com IA ou divulga o seu próprio negócio: a rede exige esses avisos.
 - A lista mostra só o que ainda não saiu: publicado em todas as redes, o vídeo some dela sozinho.
 - Cancelar ou mudar um post já programado é no Buffer.
-- A chave fica em `~/.config/meu-bot/modulos/buffer.env` e o histórico em `~/.local/share/meu-bot-buffer`. `publicados.json`, ao lado do histórico, diz a outros módulos o que já saiu.
+- A chave fica em `~/.config/meu-bot/modulos/buffer.env`, as adicionais em `buffer.chaves.json`, ao lado, e o histórico em `~/.local/share/meu-bot-buffer`. `publicados.json`, ao lado do histórico, diz a outros módulos o que já saiu.
 
 Testes: `npm test` (com um Buffer falso local; nada sai da máquina).
