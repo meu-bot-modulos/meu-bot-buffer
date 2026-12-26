@@ -67,3 +67,9 @@ test('TikTok: legenda, avisos e publicado; os avisos só valem quando marcados',
   assert.match(o.p.problemas(o.p.preparar(m({ textos: { tiktok: 'a'.repeat(2201) } }))).join(), /TikTok: a legenda tem 2201/); await assert.rejects(o.p.programar(o.p.preparar(m({ canais: {} })).id), /TikTok: escolha a conta/);
   o.t = new Date('2026-12-28T15:05:00Z'); Object.assign(o.f.posts[0], { status: 'sent', sentAt: '2026-12-28T15:01:00Z' }); await o.p.conferir(); assert.deepEqual(Object.values(o.publicados().posts), [{ rede: 'tiktok', em: '2026-12-28T15:01:00Z' }]);
 });
+test('post apagado no Buffer vira erro; o falso "não está mais" da 0.2.0 se corrige ao reabrir', async t => {
+  const o = await novo(t), i = o.p.preparar(o.pedido({ redes: ['instagram', 'x'] })); await o.p.programar(i.id); o.t = new Date('2026-12-28T15:05:00Z');
+  Object.assign(o.f.posts[0], { status: 'sent', sentAt: '2026-12-28T15:01:00Z' }); o.f.posts.splice(1, 1); await o.p.conferir(); assert.deepEqual(estados(i), { instagram: 'publicado', x: 'erro' }); assert.match(i.redes.x.erro, /não está mais/);
+  Object.assign(i.redes.instagram, { estado: 'erro', erro: 'O post não está mais no Buffer.' }); o.p.gravar(); o.p = o.abrir(); await o.p.conferir();
+  assert.deepEqual(estados(o.p.item(i.id)), { instagram: 'publicado', x: 'erro' }); assert.equal(o.p.item(i.id).redes.instagram.erro, undefined); assert.equal(o.f.criados, 2, 'conferir nunca cria post');
+});

@@ -64,14 +64,13 @@ el('form').onsubmit = async ev => {
   } catch (e) { erro(e.message); el('erro').scrollIntoView({ block: 'center' }); } finally { el('salvar').disabled = false; }
 };
 
-// — lista —
-const FRASE = { preparado: 'esperando você programar', criando: 'sem confirmação do Buffer', duvida: 'sem confirmação do Buffer', programado: 'programado', publicado: 'publicado', erro: 'não foi' };
+// — lista: só o que ainda não saiu; publicado em todas as redes, o item some sozinho —
+const FRASE = { preparado: 'esperando você programar', criando: 'sem confirmação do Buffer', duvida: 'sem confirmação do Buffer', programado: 'programado', erro: 'não foi' };
 function cartao(i) {
   const redes = Object.entries(i.redes), faltam = redes.filter(([, r]) => !['programado', 'publicado'].includes(r.estado)), presos = redes.some(([, r]) => !['preparado', 'erro'].includes(r.estado)), tentou = redes.some(([, r]) => r.estado !== 'preparado');
   const a = novo('article'); a.dataset.id = i.id; a.append(novo('h3', { textContent: i.titulo || i.nome }), novo('p', { className: 'nota', textContent: `${i.nome} · ${quandoTexto(i.quando)}` }));
-  a.append(novo('ul', {}, ...redes.map(([r, x]) => {
-    const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.estado === 'publicado' ? 'ok' : x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.erro ? `. ${x.erro}` : ''} `);
-    if (x.link) li.append(novo('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'Abrir' })); return li;
+  a.append(novo('ul', {}, ...redes.filter(([, x]) => x.estado !== 'publicado').map(([r, x]) => {
+    const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.erro ? `. ${x.erro}` : ''} `); return li;
   })));
   if (i.enviando) a.append(novo('p', { className: 'nota', role: 'status', textContent: `${i.enviando}…` }));
   if (i.falha) a.append(novo('p', { className: 'erro', textContent: i.falha })); if (i.aviso) a.append(novo('p', { className: 'erro', textContent: i.aviso }));
@@ -84,8 +83,8 @@ function cartao(i) {
 }
 async function agir(ev, rota, i) { ev.target.disabled = true; erro(''); try { await pedir(rota, { id: i.id }); if (rota === 'remover' && editando === i.id) limpar(); tela = ''; await atualizar(); if (rota === 'programar') for (let k = 0; k < 6 && itens.find(x => x.id === i.id)?.enviando; k++) { await new Promise(ok => setTimeout(ok, 500)); await atualizar(); } } catch (e) { erro(e.message); ev.target.disabled = false; } }
 async function atualizar() {
-  const j = await pedir('estado'); itens = j.itens; ultimas = j.ultimas; const t = JSON.stringify([j, contas]); if (t === tela) return; tela = t;
-  el('itens').replaceChildren(...(itens.length ? itens.map(cartao) : [novo('p', { className: 'nota', textContent: 'Nenhum vídeo ainda. Escolha um acima e salve.' })]));
+  const j = await pedir('estado'); itens = j.itens.filter(i => i.enviando || i.aviso || Object.values(i.redes).some(r => r.estado !== 'publicado')); ultimas = j.ultimas; const t = JSON.stringify([j, contas]); if (t === tela) return; tela = t;
+  el('itens').replaceChildren(...(itens.length ? itens.map(cartao) : [novo('p', { className: 'nota', textContent: 'Nada na fila. Escolha um vídeo acima e salve.' })]));
 }
 function encherVideos(escolher = '') {
   el('video').replaceChildren(novo('option', { value: '', textContent: videos.length ? 'Escolha o vídeo' : 'Nenhum vídeo ainda' }), ...videos.map(x => novo('option', { value: x.id, textContent: `${x.nome} (${Math.max(1, Math.round(x.bytes / 1048576))} MB)` })));

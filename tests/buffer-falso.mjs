@@ -35,7 +35,8 @@ export async function bufferFalso(porta = 0) {
       const p = { id: `p${++n}`, input: i, channelId: i.channelId, text: i.text, status: 'scheduled', dueAt: i.dueAt, sentAt: null, externalLink: null, error: null }; f.posts.push(p);
       if (m === 'perdida') return req.socket.destroy(); return h(200, { data: { createPost: { post: { id: p.id } } } });
     }
-    if (query.includes('posts(')) return h(200, { data: { posts: { edges: f.posts.filter(p => v.i.filter.channelIds.includes(p.channelId)).map(({ input, channelId, ...node }) => ({ node })), pageInfo: { hasNextPage: false, endCursor: null } } } });
+    if (query.includes('post(input')) { const p = f.posts.find(x => x.id === v.i.id); if (!p) return h(200, { errors: [{ message: 'Post not found', extensions: { code: 'NOT_FOUND' } }], data: null }); const { input, channelId, ...post } = p; return h(200, { data: { post } }); }
+    if (query.includes('posts(')) return h(200, { data: { posts: { edges: f.posts.filter(p => v.i.filter.channelIds.includes(p.channelId) && !v.i.filter.startDate && !(new Date(p.dueAt) < new Date(v.i.filter.dueAt?.start || 0))).map(({ input, channelId, ...node }) => ({ node })), pageInfo: { hasNextPage: false, endCursor: null } } } });
     h(400, { errors: [{ message: 'pedido desconhecido' }] });
   });
   await new Promise(ok => s.listen(porta, '127.0.0.1', ok)); f.url = `http://127.0.0.1:${s.address().port}`; f.fechar = () => { s.closeAllConnections(); s.close(); }; return f;

@@ -5,7 +5,7 @@ import fs from 'node:fs'; import path from 'node:path';
 const UM_PEDIDO = 95 * 1024 * 1024; // o Buffer aceita 100 MB por pedido
 const PARTE = 48 * 1024 * 1024;
 /** `incerto`: não dá para saber se o Buffer fez o que foi pedido (a resposta se perdeu ou o servidor falhou). */
-export class ErroBuffer extends Error { constructor(m, { incerto = false } = {}) { super(m); this.incerto = incerto; } }
+export class ErroBuffer extends Error { constructor(m, { incerto = false, codigo = null } = {}) { super(m); this.incerto = incerto; this.codigo = codigo; } }
 
 const espera = r => { const s = Number(r.headers.get('retry-after')); return s > 0 ? ` Tente de novo em ${s < 90 ? `${Math.ceil(s)} s` : `${Math.ceil(s / 60)} min`}.` : ''; };
 
@@ -29,7 +29,7 @@ export class Api {
     if (e) {
       const c = e.extensions?.code;
       if (c === 'UNAUTHORIZED') throw new ErroBuffer('O Buffer recusou a chave. Confira se ela foi colada inteira e ainda vale.');
-      throw new ErroBuffer(`Buffer: ${String(e.message).slice(0, 300)}`, { incerto: !c || c === 'UNEXPECTED' || r.status >= 500 });
+      throw new ErroBuffer(`Buffer: ${String(e.message).slice(0, 300)}`, { incerto: !c || c === 'UNEXPECTED' || r.status >= 500, codigo: c });
     }
     if (!r.ok || !j.data) throw new ErroBuffer(`O Buffer respondeu ${r.status}.`, { incerto: r.status >= 500 });
     return j.data;
@@ -89,11 +89,16 @@ export class Api {
     if (/limit reached|scheduled posts limit/i.test(r?.message || '')) throw new ErroBuffer('A fila do seu plano no Buffer está cheia. Tente de novo quando um post sair.');
     throw new ErroBuffer(r?.message ? `Buffer: ${String(r.message).slice(0, 300)}` : 'O Buffer não confirmou o post.', { incerto: !r?.message });
   }
-  /** Os posts de um canal com data a partir de `desde`. `completo` = leu todas as páginas. */
+  /** Um post pelo id, ou null se ele não existe mais no Buffer. */
+  async post(id) {
+    try { return (await this.gql('query($i: PostInput!) { post(input: $i) { id status dueAt sentAt externalLink error { message } } }', { i: { id } })).post; }
+    catch (e) { if (e.codigo === 'NOT_FOUND') return null; throw e; }
+  }
+  /** Os posts de um canal com data a partir de `desde` (filtro dueAt: o startDate antigo do Buffer devolve sempre vazio, sem erro). `completo` = leu todas as páginas. */
   async posts({ org, canal, desde }) {
     const posts = []; let after = null;
     for (let i = 0; i < 5; i++) {
-      const d = (await this.gql('query($i: PostsInput!, $a: String) { posts(input: $i, first: 50, after: $a) { edges { node { id text status dueAt sentAt externalLink error { message } } } pageInfo { hasNextPage endCursor } } }', { i: { organizationId: org, filter: { channelIds: [canal], startDate: desde } }, a: after })).posts;
+      const d = (await this.gql('query($i: PostsInput!, $a: String) { posts(input: $i, first: 50, after: $a) { edges { node { id text status dueAt sentAt externalLink error { message } } } pageInfo { hasNextPage endCursor } } }', { i: { organizationId: org, filter: { channelIds: [canal], dueAt: { start: desde } } }, a: after })).posts;
       posts.push(...d.edges.map(e => e.node));
       if (!d.pageInfo.hasNextPage) return { posts, completo: true };
       after = d.pageInfo.endCursor;

@@ -112,11 +112,11 @@ export const servidor = http.createServer(async (req, res) => {
   } catch (e) { log('ERRO', e.message); if (!res.headersSent) json(res, 500, { erro: e.message }); else res.destroy(); }
 });
 
-// Post com a hora vencida: pergunta ao Buffer logo depois e, se ainda não saiu, a cada 15 min.
+// Post com a hora vencida: pergunta ao Buffer logo depois e, se ainda não saiu, a cada 3 min; passada meia hora, a cada 15.
 let ultima = 0, conferidos = '', conferindo = false;
 async function vigiar() {
-  if (conferindo) return; const v = posts.vencidos(), k = v.map(x => x.r.post).sort().join();
-  if (!v.length || (k === conferidos && Date.now() - ultima < 15 * 60_000)) return;
+  if (conferindo) return; const v = posts.vencidos(), k = v.map(x => x.r.post).sort().join(), pausa = v.some(x => Date.now() - new Date(x.r.quando) < 30 * 60_000) ? 3 : 15;
+  if (!v.length || (k === conferidos && Date.now() - ultima < pausa * 60_000)) return;
   conferindo = true; ultima = Date.now(); conferidos = k;
   try { await posts.conferir(); } catch (e) { log('conferir:', e.message); } finally { conferindo = false; }
 }

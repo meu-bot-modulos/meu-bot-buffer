@@ -6,7 +6,7 @@ export const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max
 export const CATEGORIAS = ['1', '2', '10', '15', '17', '19', '20', '22', '23', '24', '25', '26', '27', '28', '29'];
 const EXTENSOES = /\.(mp4|mov|m4v|webm)$/i, MAX_VIDEO = 1024 ** 3;
 const ASSET_VALE = 6 * 86400_000;   // o Buffer apaga em 7 dias o arquivo que nenhum post usa
-const NO_AR = ['programado', 'publicado'], INCERTO = ['criando', 'duvida'];
+const NO_AR = ['programado', 'publicado'], INCERTO = ['criando', 'duvida'], SUMIU = 'O post não está mais no Buffer.';
 export const casa = p => p.replace(/^~(?=\/|$)/, os.homedir());
 
 /** O tamanho como cada rede conta: no X, link vale 23 e emoji vale 2; no Instagram, quebra de linha vale 2. */
@@ -43,6 +43,8 @@ export class Posts {
     fs.mkdirSync(pasta, { recursive: true, mode: 0o700 });
     // arquivo estragado: para com erro, em vez de recomeçar do zero e repetir posts
     this.e = fs.existsSync(this.arq) ? JSON.parse(fs.readFileSync(this.arq, 'utf8')) : { itens: {} };
+    // até a 0.2.0, post publicado podia ficar como "não está mais no Buffer": pergunta de novo
+    for (const i of Object.values(this.e.itens)) for (const r of Object.values(i.redes)) if (r.estado === 'erro' && r.post && r.erro === SUMIU) { r.estado = 'programado'; delete r.erro; }
   }
   escrever(nome, o) { const a = path.join(this.pasta, nome), t = `${a}.novo`; fs.writeFileSync(t, JSON.stringify(o, null, 1), { mode: 0o600 }); fs.renameSync(t, a); }
   /** Grava o estado e, ao lado, o que o Foco lê: os posts publicados e os vN da série que foram ao YouTube por aqui. */
@@ -163,19 +165,15 @@ export class Posts {
   }
 
   vencidos() { const t = +this.agora() - 60_000; return Object.values(this.e.itens).flatMap(i => Object.entries(i.redes).filter(([, r]) => r.estado === 'programado' && +new Date(r.quando) <= t).map(([rede, r]) => ({ i, rede, r }))); }
-  /** Pergunta ao Buffer pelos posts cuja hora já passou. Um pedido por conta. */
+  /** Pergunta ao Buffer, pelo id, por cada post cuja hora já passou. */
   async conferir() {
     const v = this.vencidos();
-    for (const canal of new Set(v.map(x => x.r.canal))) {
-      const meus = v.filter(x => x.r.canal === canal), desde = new Date(Math.min(...meus.map(x => +new Date(x.r.quando))) - 86400_000).toISOString();
-      const { posts, completo } = await this.api.posts({ org: meus[0].r.org, canal, desde });
-      for (const { rede, r } of meus) {
-        const p = posts.find(x => x.id === r.post);
-        if (p?.status === 'sent') Object.assign(r, { estado: 'publicado', em: p.sentAt || r.quando, link: /^https:\/\//.test(p.externalLink || '') ? p.externalLink : null, erro: undefined });
-        else if (p?.status === 'error') Object.assign(r, { estado: 'erro', erro: `${REDES[rede].nome} recusou: ${String(p.error?.message || 'sem motivo informado').slice(0, 300)}` });
-        else if (p?.status === 'scheduled' && p.dueAt) r.quando = new Date(p.dueAt).toISOString(); // a pessoa mudou a hora no Buffer
-        else if (!p && completo) Object.assign(r, { estado: 'erro', erro: 'O post não está mais no Buffer.' });
-      }
+    for (const { rede, r } of v) {
+      const p = await this.api.post(r.post);
+      if (p?.status === 'sent') Object.assign(r, { estado: 'publicado', em: p.sentAt || r.quando, link: /^https:\/\//.test(p.externalLink || '') ? p.externalLink : null, erro: undefined });
+      else if (p?.status === 'error') Object.assign(r, { estado: 'erro', erro: `${REDES[rede].nome} recusou: ${String(p.error?.message || 'sem motivo informado').slice(0, 300)}` });
+      else if (p?.status === 'scheduled' && p.dueAt) r.quando = new Date(p.dueAt).toISOString(); // a pessoa mudou a hora no Buffer
+      else if (!p) Object.assign(r, { estado: 'erro', erro: SUMIU });
       this.gravar();
     }
     return v.length;
