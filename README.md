@@ -1,6 +1,6 @@
 # meu-bot-buffer
 
-Módulo do [meu-bot](https://agentesgrok.com) que programa um vídeo no **Instagram**, no **X** e no **YouTube Shorts** de uma vez, pelo [Buffer](https://buffer.com).
+Módulo do [meu-bot](https://agentesgrok.com) que programa um vídeo no **Instagram**, no **X**, no **YouTube Shorts** e no **TikTok** de uma vez, pelo [Buffer](https://buffer.com).
 
 ## Como incluir
 
@@ -16,6 +16,7 @@ Escolha um vídeo da máquina, ou envie um do seu computador, reveja a legenda e
 
 - Nada é programado sem o clique na página. A linha de comando (`buffer/cli.mjs`), usada pelo chat, só lê e prepara.
 - Se uma rede falhar, **Tentar de novo** refaz só ela. Se a resposta do Buffer se perder, o módulo procura o post lá antes de criar outro.
+- No TikTok, marque na página se o vídeo foi feito com IA ou divulga o seu próprio negócio: a rede exige esses avisos.
 - Cancelar ou mudar um post já programado é no Buffer.
 - A chave fica em `~/.config/meu-bot/modulos/buffer.env` e o histórico em `~/.local/share/meu-bot-buffer`. `publicados.json`, ao lado do histórico, diz a outros módulos o que já saiu.
 

@@ -2,7 +2,7 @@
 // ou "erro" (o Buffer recusou) e "duvida" (a resposta se perdeu). Em dúvida, procura o post no Buffer antes de criar outro.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';
 
-export const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200 }, x: { nome: 'X', servico: 'twitter', max: 280 }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000 } };
+export const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200 }, x: { nome: 'X', servico: 'twitter', max: 280 }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000 }, tiktok: { nome: 'TikTok', servico: 'tiktok', max: 2200 } };
 export const CATEGORIAS = ['1', '2', '10', '15', '17', '19', '20', '22', '23', '24', '25', '26', '27', '28', '29'];
 const EXTENSOES = /\.(mp4|mov|m4v|webm)$/i, MAX_VIDEO = 1024 ** 3;
 const ASSET_VALE = 6 * 86400_000;   // o Buffer apaga em 7 dias o arquivo que nenhum post usa
@@ -64,7 +64,7 @@ export class Posts {
     const redes = [...new Set(Array.isArray(p.redes) ? p.redes : [])]; if (!redes.length || redes.some(r => !Object.hasOwn(REDES, r))) throw new Error('Escolha pelo menos uma rede.');
     const quando = new Date(p.quando || NaN); if (Number.isNaN(+quando)) throw new Error('Escolha a data e a hora.');
     const titulo = s(p.titulo, 500), textos = Object.fromEntries(redes.map(r => [r, s(p.textos?.[r], 10000)])), canais = Object.fromEntries(redes.map(r => [r, s(p.canais?.[r], 80)]).filter(x => x[1]));
-    return { redes, quando: quando.toISOString(), titulo, textos, canais, categoria: CATEGORIAS.includes(p.categoria) ? p.categoria : '22' };
+    return { redes, quando: quando.toISOString(), titulo, textos, canais, categoria: CATEGORIAS.includes(p.categoria) ? p.categoria : '22', tiktok: { ia: p.tiktok?.ia === true, proprio: p.tiktok?.proprio === true } };
   }
   /** Os problemas que o Buffer ou a rede recusariam. Lista vazia = pode programar. */
   problemas(d, redes = Object.keys(d.redes).filter(r => !NO_AR.includes(d.redes[r].estado))) {
@@ -91,7 +91,7 @@ export class Posts {
     const redes = Object.fromEntries(presas.map(r => [r, i.redes[r]])), textos = Object.fromEntries(presas.map(r => [r, i.textos[r]])), canais = {};
     for (const r of presas) if (i.canais[r]) canais[r] = i.canais[r];
     for (const r of d.redes) if (!presas.includes(r)) { redes[r] = i.redes[r] || { estado: 'preparado' }; textos[r] = d.textos[r]; if (d.canais[r]) canais[r] = d.canais[r]; }
-    Object.assign(i, { redes, textos, canais, titulo: d.titulo, quando: d.quando, categoria: d.categoria }); this.gravar(); return i;
+    Object.assign(i, { redes, textos, canais, titulo: d.titulo, quando: d.quando, categoria: d.categoria, tiktok: presas.includes('tiktok') ? i.tiktok : d.tiktok }); this.gravar(); return i;
   }
   /** Tira da lista daqui. O que está programado no Buffer precisa ser cancelado lá. */
   remover(id) {
@@ -118,6 +118,7 @@ export class Posts {
   metadata(rede, i) {
     if (rede === 'instagram') return { instagram: { type: 'reel', shouldShareToFeed: true } };
     if (rede === 'youtube') return { youtube: { type: 'short', title: i.titulo, categoryId: i.categoria, privacy: 'public', madeForKids: false } };
+    if (rede === 'tiktok') return { tiktok: { isAiGenerated: !!i.tiktok?.ia, isBrandOrganic: !!i.tiktok?.proprio } }; // os avisos que o TikTok exige
     return null;
   }
   /** Envia o vídeo uma vez e cria um post em cada rede que ainda falta. Só a página chama isto. */

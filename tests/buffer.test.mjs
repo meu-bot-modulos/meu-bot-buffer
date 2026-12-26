@@ -60,3 +60,10 @@ test('limites de texto, título, hora e pedidos inválidos', async t => {
   const p = m => o.p.problemas(o.p.preparar(o.pedido(m))).join(' '); assert.equal(p({}), ''); assert.match(p({ textos: { x: 'a'.repeat(281) } }), /281/); assert.match(p({ titulo: '' }), /falta o título/); assert.match(p({ titulo: 'a<b' }), /</); assert.match(p({ quando: '2026-12-27T10:01:00Z' }), /2 minutos/);
   assert.throws(() => o.p.preparar(o.pedido({ video: '../../etc/passwd' })), /Não achei/); assert.throws(() => o.p.preparar(o.pedido({ redes: ['constructor'] })), /rede/); assert.throws(() => o.p.item('__proto__'), /Não achei/); assert.equal(fs.statSync(path.join(o.base, 'dados/estado.json')).mode & 0o777, 0o600);
 });
+test('TikTok: legenda, avisos e publicado; os avisos só valem quando marcados', async t => {
+  const o = await novo(t), m = x => o.pedido({ redes: ['tiktok'], textos: { tiktok: 'Legenda' }, canais: { tiktok: 'ct' }, titulo: '', ...x }), meta = () => o.f.posts.at(-1).input.metadata;
+  const i = o.p.preparar(m({ tiktok: { ia: 'sim', proprio: true } })); o.p.editar(i.id, m({ tiktok: { proprio: true } })); await o.p.programar(i.id); assert.equal(i.redes.tiktok.estado, 'programado'); assert.deepEqual(meta(), { tiktok: { isAiGenerated: false, isBrandOrganic: true } });
+  await o.p.programar(o.p.preparar(m()).id); assert.deepEqual(meta(), { tiktok: { isAiGenerated: false, isBrandOrganic: false } }); await o.p.programar(o.p.preparar(m({ tiktok: { ia: true } })).id); assert.equal(meta().tiktok.isAiGenerated, true);
+  assert.match(o.p.problemas(o.p.preparar(m({ textos: { tiktok: 'a'.repeat(2201) } }))).join(), /TikTok: a legenda tem 2201/); await assert.rejects(o.p.programar(o.p.preparar(m({ canais: {} })).id), /TikTok: escolha a conta/);
+  o.t = new Date('2026-12-28T15:05:00Z'); Object.assign(o.f.posts[0], { status: 'sent', sentAt: '2026-12-28T15:01:00Z' }); await o.p.conferir(); assert.deepEqual(Object.values(o.publicados().posts), [{ rede: 'tiktok', em: '2026-12-28T15:01:00Z' }]);
+});

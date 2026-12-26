@@ -3,8 +3,8 @@
   "modulos": [{
     "id": "buffer",
     "rotulo": "Buffer",
-    "descricao": "Programe um vídeo no Instagram, no X e no YouTube Shorts de uma vez, pelo Buffer. Você escolhe o vídeo, revê a legenda de cada rede, confere a conta e clica em Programar.",
-    "versao": "0.1.0",
+    "descricao": "Programe um vídeo no Instagram, no X, no YouTube Shorts e no TikTok de uma vez, pelo Buffer. Você escolhe o vídeo, revê a legenda de cada rede, confere a conta e clica em Programar.",
+    "versao": "0.2.0",
     "pasta": "buffer",
     "instalar": "instalar.sh",
     "desinstalar": "desinstalar.sh",
@@ -20,7 +20,7 @@
     ],
     "pagina": { "rotulo": "Buffer", "porta": 8890, "caminho": "/" },
     "guia": {
-      "paraQue": "Publicar o mesmo vídeo em três redes com uma conferência só.",
+      "paraQue": "Publicar o mesmo vídeo em várias redes com uma conferência só.",
       "cuidados": [
         "Nada vai para o Buffer sem o seu clique em Programar. Pelo chat, o agente só prepara.",
         "Confira a conta de cada rede: o mesmo Buffer pode ter contas de outras pessoas ou clientes.",

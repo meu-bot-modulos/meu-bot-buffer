@@ -3,7 +3,7 @@ import http from 'node:http';
 export async function bufferFalso(porta = 0) {
   const f = { chave: 'chave-boa', posts: [], envios: [], partes: 0, criados: 0, pedidos: 0, modo: {}, canais: [
     { id: 'ci', name: 'insta', displayName: 'Insta da casa', service: 'instagram', type: 'business' }, { id: 'cp', name: 'pessoal', displayName: 'Insta pessoal', service: 'instagram', type: 'profile' },
-    { id: 'cx', name: 'xis', displayName: 'X da casa', service: 'twitter', type: 'profile' }, { id: 'cy', name: 'yt', displayName: 'Canal do cliente', service: 'youtube', type: 'channel' }] };
+    { id: 'cx', name: 'xis', displayName: 'X da casa', service: 'twitter', type: 'profile' }, { id: 'cy', name: 'yt', displayName: 'Canal do cliente', service: 'youtube', type: 'channel' }, { id: 'ct', name: 'tt', displayName: 'TikTok da casa', service: 'tiktok', type: 'account' }] };
   const up = new Map(); let n = 0;
   const s = http.createServer(async (req, res) => {
     const b = []; for await (const d of req) b.push(d); const c = Buffer.concat(b), h = (s, o, x = {}) => { res.writeHead(s, { 'content-type': 'application/json', ...x }); res.end(o === null ? undefined : JSON.stringify(o)); };

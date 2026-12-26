@@ -1,8 +1,9 @@
 // A linha de comando do módulo, usada pelo chat. Ela lê e prepara; programar é só pela página, com o clique da pessoa.
 //   node cli.mjs videos | contas | estado
 //   node cli.mjs receber nome.mp4 < arquivo      guarda o vídeo na máquina do módulo e devolve o id dele
-//   node cli.mjs preparar pedido.json|-     { "video": "<id>", "redes": ["instagram","x","youtube"], "quando": "2027-01-05T12:00:00-03:00",
-//                                           "titulo": "…", "textos": { "instagram": "…", "x": "…", "youtube": "…" }, "canais": { "x": "<id da conta>" } }
+//   node cli.mjs preparar pedido.json|-     { "video": "<id>", "redes": ["instagram","x","youtube","tiktok"], "quando": "2027-01-05T12:00:00-03:00",
+//                                           "titulo": "…", "textos": { "instagram": "…", "x": "…", "youtube": "…" }, "canais": { "x": "<id da conta>" },
+//                                           "tiktok": { "ia": false, "proprio": true } }   avisos do TikTok: feito com IA, divulga o próprio negócio
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const [, , cmd, arq] = process.argv, porta = process.env.PORTA || 8890;
 const token = () => { try { return fs.readFileSync(process.env.MODULO_PAGINA_TOKEN || path.join(os.homedir(), '.local/share/meu-bot/modulos/buffer/pagina.token'), 'utf8').trim(); } catch { return ''; } };

@@ -1,5 +1,6 @@
 const el = id => document.getElementById(id), novo = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
-const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200, campo: 'Legenda do Instagram' }, x: { nome: 'X', servico: 'twitter', max: 280, campo: 'Texto do X' }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000, campo: 'Descrição do YouTube' } };
+const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200, campo: 'Legenda do Instagram' }, x: { nome: 'X', servico: 'twitter', max: 280, campo: 'Texto do X' }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000, campo: 'Descrição do YouTube' }, tiktok: { nome: 'TikTok', servico: 'tiktok', max: 2200, campo: 'Legenda do TikTok' } };
+const AVISOS = { ia: 'Feito com inteligência artificial', proprio: 'Divulga o meu próprio negócio' };
 let contas = [], ultimas = {}, videos = [], editando = null, itens = [], tela = '';
 const pedir = async (rota, corpo) => { const r = await fetch('api/' + rota, corpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) } : {}), j = await r.json(); if (!r.ok) throw new Error(j.erro || `erro ${r.status}`); return j; };
 const erro = m => { el('erro').hidden = !m; el('erro').textContent = m || ''; };
@@ -12,7 +13,9 @@ for (const [r, x] of Object.entries(REDES)) {
   el('redes').append(novo('div', { className: 'rede' }, novo('label', {}, marca, x.nome), conta)); marca.onchange = desenhar;
   const campos = novo('div', { id: `campos-${r}` });
   if (r === 'youtube') campos.append(campo('titulo', 'Título do YouTube', 'input', 100));
-  campos.append(campo(`texto-${r}`, x.campo, 'textarea', x.max)); el('textos').append(campos);
+  campos.append(campo(`texto-${r}`, x.campo, 'textarea', x.max));
+  if (r === 'tiktok') campos.append(novo('fieldset', { className: 'avisos' }, novo('legend', { textContent: 'O TikTok pede para avisar' }), ...Object.entries(AVISOS).map(([k, t]) => novo('label', {}, novo('input', { type: 'checkbox', id: `tiktok-${k}` }), t))));
+  el('textos').append(campos);
 }
 function campo(id, rotulo, tag, max) {
   const c = novo('span', { className: 'conta' }), i = novo(tag, { id }), l = novo('label', { htmlFor: id }, rotulo, c);
@@ -47,11 +50,12 @@ function editar(i) {
   if (![...el('video').options].some(o => o.value === i.video)) el('video').append(novo('option', { value: i.video, textContent: i.nome }));
   el('video').value = i.video; el('video').onchange(); el('video').disabled = true; el('quando').value = paraCampo(new Date(i.quando)); mostrarDia(); el('titulo').value = i.titulo;
   for (const r in REDES) { el(`usa-${r}`).checked = r in i.redes; el(`texto-${r}`).value = i.textos[r] || ''; }
+  for (const k in AVISOS) el(`tiktok-${k}`).checked = !!i.tiktok?.[k];
   encherContas(i.canais); desenhar(); for (const x of document.querySelectorAll('.campo input, .campo textarea')) x.contar(); el('form').scrollIntoView({ block: 'start' }); el('quando').focus({ preventScroll: true });
 }
 el('form').onsubmit = async ev => {
   ev.preventDefault(); erro(''); const redes = Object.keys(REDES).filter(r => el(`usa-${r}`).checked), d = new Date(el('quando').value);
-  const p = { redes, titulo: el('titulo').value, quando: Number.isNaN(+d) ? '' : d.toISOString(), textos: Object.fromEntries(redes.map(r => [r, el(`texto-${r}`).value])), canais: Object.fromEntries(redes.map(r => [r, el(`conta-${r}`).value])) };
+  const p = { redes, titulo: el('titulo').value, quando: Number.isNaN(+d) ? '' : d.toISOString(), textos: Object.fromEntries(redes.map(r => [r, el(`texto-${r}`).value])), canais: Object.fromEntries(redes.map(r => [r, el(`conta-${r}`).value])), tiktok: Object.fromEntries(Object.keys(AVISOS).map(k => [k, el(`tiktok-${k}`).checked])) };
   el('salvar').disabled = true;
   try {
     const r = editando ? await pedir('editar', { ...p, id: editando }) : await pedir('preparar', { ...p, video: el('video').value });
