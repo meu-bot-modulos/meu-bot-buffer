@@ -4,7 +4,7 @@
 // Programar só pela página: exige o cookie dela e a origem dela. Quem usa o token direto (a linha de comando) só prepara.
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process'; import { pipeline } from 'node:stream/promises'; import { Transform } from 'node:stream'; import { fileURLToPath } from 'node:url';
-import { Api } from './api.mjs'; import { aprontar } from './video.mjs'; import { Posts, casa, listarVideos } from './posts.mjs';
+import { Api } from './api.mjs'; import { Chaves } from './chaves.mjs'; import { aprontar } from './video.mjs'; import { Posts, casa, listarVideos } from './posts.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), UI = path.join(AQUI, 'ui');
 const PORTA = Number(process.env.PORTA || 8890), CASA = os.homedir();
@@ -26,7 +26,7 @@ const serie = {
     if (r.status !== 0) throw new Error((r.stderr || 'o comando da série falhou').trim().slice(0, 200));
   },
 };
-const api = new Api({ chave, ...(process.env.BUFFER_API_TESTE ? { api: process.env.BUFFER_API_TESTE, uploads: `${process.env.BUFFER_API_TESTE}/uploads` } : {}) });
+const api = new Chaves({ arquivo: ENV.replace(/(\.env)?$/, '.chaves.json'), principal: chave, criar: chave => new Api({ chave, ...(process.env.BUFFER_API_TESTE ? { api: process.env.BUFFER_API_TESTE, uploads: `${process.env.BUFFER_API_TESTE}/uploads` } : {}) }) });
 const posts = new Posts({ pasta: DADOS, api, pastas, serie, aprontar });
 
 // Cópia de vídeo que ficou de um envio interrompido.
@@ -51,7 +51,9 @@ function faxina() {
   for (const v of listarVideos([RECEBIDOS], Infinity)) if (v.em < antigo && !emUso.has(v.id)) fs.rmSync(path.dirname(v.arquivo), { recursive: true, force: true });
 }
 let contas = null, falha = {};
-async function lerContas(fresco) { const k = chave(); if (fresco || !contas || contas.k !== k || Date.now() - contas.em > 10 * 60_000) contas = { k, em: Date.now(), l: await api.canais() }; return contas.l; }
+async function lerContas(fresco) { const k = api.marca(); if (fresco || !contas || contas.k !== k || contas.l.falhas.length || Date.now() - contas.em > 10 * 60_000) contas = { k, em: Date.now(), l: await api.canais() }; return contas.l; }
+/** As chaves para a página: de quais contas é cada uma, sem a chave. */
+const listarChaves = (l, falhas) => { try { return api.todas().map(k => { const c = l.filter(x => x.chave === k.id).map(x => x.nome); return { id: k.id, contas: c.length ? c : k.contas || [], erro: falhas.some(f => f.id === k.id) }; }); } catch { return []; } };
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'";
@@ -87,9 +89,11 @@ export const servidor = http.createServer(async (req, res) => {
       const c = await corpo(req); if (!c || typeof c !== 'object') return json(res, 400, { erro: 'pedido inválido' });
       try {
         if (rota === '/api/preparar') { const i = posts.preparar(c); return json(res, 200, { id: i.id, problemas: posts.problemas(i) }); }
+        if (rota === '/api/chave') return json(res, 200, await api.adicionar(c.chave)); // o terminal também pode: guardar chave não programa nada
         if (!daPagina || origem === undefined) return json(res, 403, { erro: 'Isto só pela página do módulo.' });
         if (rota === '/api/editar') { const i = posts.editar(c.id, c); return json(res, 200, { id: i.id, problemas: posts.problemas(i) }); }
         if (rota === '/api/remover') { posts.remover(c.id); return json(res, 200, { ok: true }); }
+        if (rota === '/api/chave-remover') { api.remover(c.id, posts.pendentes()); return json(res, 200, { ok: true }); }
         if (rota === '/api/programar') {
           posts.item(c.id); delete falha[c.id];
           // o envio pode levar minutos: responde já, e a página acompanha pelo estado
@@ -101,9 +105,12 @@ export const servidor = http.createServer(async (req, res) => {
     }
     if (req.method !== 'GET') return json(res, 405, { erro: 'método' });
     if (rota === '/api/saude') return json(res, 200, { ok: true });
-    if (rota === '/api/estado') return json(res, 200, { itens: posts.lista().map(i => ({ ...i, falha: falha[i.id] || null })), ultimas: posts.ultimas(), temChave: !!chave() });
+    if (rota === '/api/estado') return json(res, 200, { itens: posts.lista().map(i => ({ ...i, falha: falha[i.id] || null })), ultimas: posts.ultimas(), temChave: api.todas().length > 0 });
     if (rota === '/api/videos') return json(res, 200, { videos: listarVideos(pastas()).map(({ arquivo, ...v }) => ({ ...v, serie: serie.videoDe(arquivo) })) });
-    if (rota === '/api/contas') { try { return json(res, 200, { contas: (await lerContas(u.searchParams.get('fresco') === '1')).map(({ org, ...c }) => c) }); } catch (e) { return json(res, 200, { contas: [], erro: e.message }); } }
+    if (rota === '/api/contas') {
+      try { const l = await lerContas(u.searchParams.get('fresco') === '1'); return json(res, 200, { contas: l.map(({ org, ...c }) => c), chaves: listarChaves(l, l.falhas), ...(l.falhas.length ? { erro: l.falhas.map(f => f.erro).join(' ') } : {}) }); }
+      catch (e) { return json(res, 200, { contas: [], chaves: listarChaves([], []), erro: e.message }); }
+    }
     if (rota === '/api/video') { const v = listarVideos(pastas()).find(x => x.id === u.searchParams.get('id')); return v ? mandarVideo(req, res, v) : json(res, 404, { erro: 'não existe' }); }
     const nome = rota === '/' ? 'index.html' : rota.slice(1), arq = path.join(UI, nome);
     if (!/^[a-z0-9-]+\.(html|js|css)$/.test(nome) || !fs.existsSync(arq)) return json(res, 404, { erro: 'não existe' });
