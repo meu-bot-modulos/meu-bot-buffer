@@ -4,7 +4,7 @@
     "id": "buffer",
     "rotulo": "Buffer",
     "descricao": "Programe um vídeo no Instagram, no X, no YouTube Shorts, no TikTok, no LinkedIn e no Substack de uma vez, pelo Buffer. Você escolhe o vídeo, revê a legenda de cada rede, confere a conta e clica em Programar.",
-    "versao": "0.4.0",
+    "versao": "0.4.1",
     "pasta": "buffer",
     "instalar": "instalar.sh",
     "desinstalar": "desinstalar.sh",

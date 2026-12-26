@@ -90,10 +90,10 @@ export const servidor = http.createServer(async (req, res) => {
       try {
         if (rota === '/api/preparar') { const i = posts.preparar(c); return json(res, 200, { id: i.id, problemas: posts.problemas(i) }); }
         if (rota === '/api/chave') return json(res, 200, await api.adicionar(c.chave)); // o terminal também pode: guardar chave não programa nada
+        if (rota === '/api/chave-remover') { api.remover(c.id, posts.pendentes()); return json(res, 200, { ok: true }); } // sem botão na página: um clique errado tirava as redes
         if (!daPagina || origem === undefined) return json(res, 403, { erro: 'Isto só pela página do módulo.' });
         if (rota === '/api/editar') { const i = posts.editar(c.id, c); return json(res, 200, { id: i.id, problemas: posts.problemas(i) }); }
         if (rota === '/api/remover') { posts.remover(c.id); return json(res, 200, { ok: true }); }
-        if (rota === '/api/chave-remover') { api.remover(c.id, posts.pendentes()); return json(res, 200, { ok: true }); }
         if (rota === '/api/programar') {
           posts.item(c.id); delete falha[c.id];
           // o envio pode levar minutos: responde já, e a página acompanha pelo estado

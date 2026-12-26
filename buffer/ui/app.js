@@ -93,14 +93,10 @@ async function atualizar() {
 // — os Buffers conectados: a chave entra e nunca volta à página —
 function encherChaves() {
   el('chaves').replaceChildren(...chaves.map(k => novo('li', { className: k.erro ? 'erro' : '' }, novo('span', { textContent: `${k.contas.join(', ') || 'Sem contas conectadas'}${k.erro ? ' (o Buffer não aceitou esta chave agora)' : ''}` }),
-    k.id === 'principal' ? novo('span', { className: 'nota', textContent: 'chave da página Módulos' }) : novo('button', { type: 'button', className: 'leve', textContent: 'Remover', ariaLabel: `Remover a chave de ${k.contas.join(', ')}`, onclick: ev => tirarChave(ev, k) }))));
+    ...(k.id === 'principal' ? [novo('span', { className: 'nota', textContent: 'chave da página Módulos' })] : []))));
 }
 function avisoChave(m, ruim) { el('chave-aviso').textContent = m; el('chave-aviso').className = ruim ? 'erro' : 'ok'; }
 async function lerContas(fresco) { const c = await pedir(`contas${fresco ? '?fresco=1' : ''}`); contas = c.contas; chaves = c.chaves; erro(c.erro); encherContas(); encherChaves(); await atualizar(); }
-async function tirarChave(ev, k) {
-  if (!confirm(`Remover a chave de ${k.contas.join(', ')}? As redes desse Buffer saem desta página.`)) return;
-  ev.target.disabled = true; try { await pedir('chave-remover', { id: k.id }); avisoChave('Chave removida.'); await lerContas(true); } catch (e) { avisoChave(e.message, true); ev.target.disabled = false; }
-}
 el('form-chave').onsubmit = async ev => {
   ev.preventDefault(); const chave = el('chave').value; el('adicionar').disabled = true; avisoChave('Conferindo no Buffer…');
   try { const r = await pedir('chave', { chave }); el('chave').value = ''; avisoChave(`Adicionado: ${r.contas.join(', ')}.`); await lerContas(true); } catch (e) { avisoChave(e.message, true); } finally { el('adicionar').disabled = false; }
