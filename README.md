@@ -1,6 +1,6 @@
 # meu-bot-buffer
 
-Módulo do [meu-bot](https://agentesgrok.com) que programa um vídeo no **Instagram**, no **X**, no **YouTube Shorts** e no **TikTok** de uma vez, pelo [Buffer](https://buffer.com).
+Módulo do [meu-bot](https://agentesgrok.com) que programa um vídeo no **Instagram**, no **X**, no **YouTube Shorts**, no **TikTok**, no **LinkedIn** e no **Substack** (como Note) de uma vez, pelo [Buffer](https://buffer.com).
 
 ## Como incluir
 

@@ -2,16 +2,17 @@
 // ou "erro" (o Buffer recusou) e "duvida" (a resposta se perdeu). Em dúvida, procura o post no Buffer antes de criar outro.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';
 
-export const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200 }, x: { nome: 'X', servico: 'twitter', max: 280 }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000 }, tiktok: { nome: 'TikTok', servico: 'tiktok', max: 2200 } };
+export const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200 }, x: { nome: 'X', servico: 'twitter', max: 280 }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000 }, tiktok: { nome: 'TikTok', servico: 'tiktok', max: 2200 }, linkedin: { nome: 'LinkedIn', servico: 'linkedin', max: 3000 }, substack: { nome: 'Substack', servico: 'substack', max: 10000 } };
 export const CATEGORIAS = ['1', '2', '10', '15', '17', '19', '20', '22', '23', '24', '25', '26', '27', '28', '29'];
 const EXTENSOES = /\.(mp4|mov|m4v|webm)$/i, MAX_VIDEO = 1024 ** 3;
 const ASSET_VALE = 6 * 86400_000;   // o Buffer apaga em 7 dias o arquivo que nenhum post usa
 const NO_AR = ['programado', 'publicado'], INCERTO = ['criando', 'duvida'], SUMIU = 'O post não está mais no Buffer.';
 export const casa = p => p.replace(/^~(?=\/|$)/, os.homedir());
 
-/** O tamanho como cada rede conta: no X, link vale 23 e emoji vale 2; no Instagram, quebra de linha vale 2. */
+/** O tamanho como cada rede conta: no X, link vale 23 e emoji vale 2; no Instagram, quebra de linha vale 2; no LinkedIn, link vale 24. */
 export function tamanho(rede, texto) {
   if (rede === 'instagram') return texto.length + (texto.match(/\n/g) || []).length;
+  if (rede === 'linkedin') return texto.replace(/https?:\/\/\S+/g, 'x'.repeat(24)).length;
   if (rede !== 'x') return texto.length;
   let n = 0; const t = texto.normalize('NFC').replace(/https?:\/\/\S+/g, () => { n += 23; return ''; });
   for (const { segment: s } of new Intl.Segmenter('pt', { granularity: 'grapheme' }).segment(t)) {
@@ -65,7 +66,7 @@ export class Posts {
     const s = (v, m) => { if (v !== undefined && typeof v !== 'string') throw new Error('Texto inválido.'); return (v || '').replace(/\r\n/g, '\n').trim().slice(0, m); };
     const redes = [...new Set(Array.isArray(p.redes) ? p.redes : [])]; if (!redes.length || redes.some(r => !Object.hasOwn(REDES, r))) throw new Error('Escolha pelo menos uma rede.');
     const quando = new Date(p.quando || NaN); if (Number.isNaN(+quando)) throw new Error('Escolha a data e a hora.');
-    const titulo = s(p.titulo, 500), textos = Object.fromEntries(redes.map(r => [r, s(p.textos?.[r], 10000)])), canais = Object.fromEntries(redes.map(r => [r, s(p.canais?.[r], 80)]).filter(x => x[1]));
+    const titulo = s(p.titulo, 500), textos = Object.fromEntries(redes.map(r => [r, s(p.textos?.[r], 20000)])), canais = Object.fromEntries(redes.map(r => [r, s(p.canais?.[r], 80)]).filter(x => x[1]));
     return { redes, quando: quando.toISOString(), titulo, textos, canais, categoria: CATEGORIAS.includes(p.categoria) ? p.categoria : '22', tiktok: { ia: p.tiktok?.ia === true, proprio: p.tiktok?.proprio === true } };
   }
   /** Os problemas que o Buffer ou a rede recusariam. Lista vazia = pode programar. */

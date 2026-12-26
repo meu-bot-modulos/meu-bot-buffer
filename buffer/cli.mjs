@@ -1,7 +1,7 @@
 // A linha de comando do módulo, usada pelo chat. Ela lê e prepara; programar é só pela página, com o clique da pessoa.
 //   node cli.mjs videos | contas | estado
 //   node cli.mjs receber nome.mp4 < arquivo      guarda o vídeo na máquina do módulo e devolve o id dele
-//   node cli.mjs preparar pedido.json|-     { "video": "<id>", "redes": ["instagram","x","youtube","tiktok"], "quando": "2027-01-05T12:00:00-03:00",
+//   node cli.mjs preparar pedido.json|-     { "video": "<id>", "redes": ["instagram","x","youtube","tiktok","linkedin","substack"], "quando": "2027-01-05T12:00:00-03:00",
 //                                           "titulo": "…", "textos": { "instagram": "…", "x": "…", "youtube": "…" }, "canais": { "x": "<id da conta>" },
 //                                           "tiktok": { "ia": false, "proprio": true } }   avisos do TikTok: feito com IA, divulga o próprio negócio
 //   node cli.mjs chave-adicionar < arquivo  guarda a chave de mais um Buffer (só pela entrada: argumento fica à vista na máquina)
