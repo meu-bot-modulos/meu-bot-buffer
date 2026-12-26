@@ -44,9 +44,11 @@ function encherContas(escolhidas = {}) {
 const mostrarDia = () => { const d = new Date(el('quando').value); el('dia').textContent = Number.isNaN(+d) ? '' : quandoTexto(d); };
 el('quando').oninput = mostrarDia;
 el('video').onchange = () => { const v = el('video').value; el('previa').hidden = !v; if (v) el('previa').src = `api/video?id=${v}`; else el('previa').removeAttribute('src'); };
+// Post novo já vem com as redes em que a pessoa programou antes, na última conta; ela desmarca o que não quiser.
+function marcarUsadas() { for (const [r, x] of Object.entries(REDES)) { const c = contas.find(y => y.id === el(`conta-${r}`).value && y.servico === x.servico); el(`usa-${r}`).checked = !!c && c.id === ultimas[r] && !c.desconectado && !c.travado && !c.pausado; } }
 function limpar() {
   editando = null; el('form').reset(); el('video').disabled = false; el('video').onchange(); el('problemas').replaceChildren(); el('cancelar').hidden = true; el('salvar').textContent = 'Salvar para conferir';
-  const d = new Date(Date.now() + 86400000); d.setHours(12, 0, 0, 0); el('quando').value = paraCampo(d); mostrarDia(); encherContas(); desenhar(); for (const i of document.querySelectorAll('.campo input, .campo textarea')) i.contar();
+  const d = new Date(Date.now() + 86400000); d.setHours(12, 0, 0, 0); el('quando').value = paraCampo(d); mostrarDia(); encherContas(); marcarUsadas(); desenhar(); for (const i of document.querySelectorAll('.campo input, .campo textarea')) i.contar();
 }
 el('cancelar').onclick = limpar;
 function editar(i) {
@@ -74,7 +76,7 @@ function cartao(i) {
   const redes = Object.entries(i.redes), faltam = redes.filter(([, r]) => !['programado', 'publicado'].includes(r.estado)), presos = redes.some(([, r]) => !['preparado', 'erro'].includes(r.estado)), tentou = redes.some(([, r]) => r.estado !== 'preparado');
   const a = novo('article'); a.dataset.id = i.id; a.append(novo('h3', { textContent: i.titulo || i.nome }), novo('p', { className: 'nota', textContent: `${i.nome} · ${quandoTexto(i.quando)}` }));
   a.append(novo('ul', {}, ...redes.filter(([, x]) => x.estado !== 'publicado').map(([r, x]) => {
-    const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.erro ? `. ${x.erro}` : ''} `); return li;
+    const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.estado === 'preparado' && !i.textos[r] ? ' (sem texto)' : ''}${x.erro ? `. ${x.erro}` : ''} `); return li;
   })));
   if (i.enviando) a.append(novo('p', { className: 'nota', role: 'status', textContent: `${i.enviando}…` }));
   if (i.falha) a.append(novo('p', { className: 'erro', textContent: i.falha })); if (i.aviso) a.append(novo('p', { className: 'erro', textContent: i.aviso }));
