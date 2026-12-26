@@ -40,6 +40,7 @@ export class Chaves {
   async enviar(arquivo, org) { return (await this.dona(org)).enviar(arquivo, org); }
   async criarPost(p) { return (await this.dona(p.org)).criarPost(p); }
   async post(id, org) { return (await this.dona(org)).post(id); }
+  async limiteDia(p) { return (await this.dona(p.org)).limiteDia(p); }
   async posts(p) { return (await this.dona(p.org)).posts(p); }
 
   /** Confere a chave no Buffer e só então guarda. */

@@ -94,11 +94,16 @@ export class Api {
     try { return (await this.gql('query($i: PostInput!) { post(input: $i) { id status dueAt sentAt externalLink error { message } } }', { i: { id } })).post; }
     catch (e) { if (e.codigo === 'NOT_FOUND') return null; throw e; }
   }
+  /** Quantos posts o plano do Buffer aceita por dia neste canal, ou null se não há limite. */
+  async limiteDia({ canal, quando }) {
+    const l = (await this.gql('query($i: DailyPostingLimitsInput!) { dailyPostingLimits(input: $i) { channelId limit } }', { i: { channelIds: [canal], date: quando } })).dailyPostingLimits.find(x => x.channelId === canal)?.limit;
+    return Number.isInteger(l) && l > 0 ? l : null;
+  }
   /** Os posts de um canal com data a partir de `desde` (filtro dueAt: o startDate antigo do Buffer devolve sempre vazio, sem erro). `completo` = leu todas as páginas. */
   async posts({ org, canal, desde }) {
     const posts = []; let after = null;
     for (let i = 0; i < 5; i++) {
-      const d = (await this.gql('query($i: PostsInput!, $a: String) { posts(input: $i, first: 50, after: $a) { edges { node { id text status dueAt sentAt externalLink error { message } } } pageInfo { hasNextPage endCursor } } }', { i: { organizationId: org, filter: { channelIds: [canal], dueAt: { start: desde } } }, a: after })).posts;
+      const d = (await this.gql('query($i: PostsInput!, $a: String) { posts(input: $i, first: 50, after: $a) { edges { node { id via text status dueAt sentAt externalLink error { message } } } pageInfo { hasNextPage endCursor } } }', { i: { organizationId: org, filter: { channelIds: [canal], dueAt: { start: desde } } }, a: after })).posts;
       posts.push(...d.edges.map(e => e.node));
       if (!d.pageInfo.hasNextPage) return { posts, completo: true };
       after = d.pageInfo.endCursor;

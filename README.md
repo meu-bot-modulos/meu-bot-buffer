@@ -19,6 +19,7 @@ Escolha um vídeo da máquina, ou envie um do seu computador, reveja a legenda e
 - Se uma rede falhar, **Tentar de novo** refaz só ela. Se a resposta do Buffer se perder, o módulo procura o post lá antes de criar outro.
 - No TikTok, marque na página se o vídeo foi feito com IA ou divulga o seu próprio negócio: a rede exige esses avisos.
 - As redes em que você já programou vêm marcadas, com a última conta usada. Desmarque as que não quiser.
+- O Buffer limita os posts por dia no YouTube (1 no plano grátis, em 24 horas corridas). Se o dia está cheio, só o YouTube vai para a próxima vaga, e a lista mostra a data; as outras redes saem na hora marcada.
 - A lista mostra só o que ainda não saiu: publicado em todas as redes, o vídeo some dela sozinho.
 - Cancelar ou mudar um post já programado é no Buffer.
 - A chave fica em `~/.config/meu-bot/modulos/buffer.env`, as adicionais em `buffer.chaves.json`, ao lado, e o histórico em `~/.local/share/meu-bot-buffer`. `publicados.json`, ao lado do histórico, diz a outros módulos o que já saiu.

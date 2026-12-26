@@ -76,7 +76,7 @@ function cartao(i) {
   const redes = Object.entries(i.redes), faltam = redes.filter(([, r]) => !['programado', 'publicado'].includes(r.estado)), presos = redes.some(([, r]) => !['preparado', 'erro'].includes(r.estado)), tentou = redes.some(([, r]) => r.estado !== 'preparado');
   const a = novo('article'); a.dataset.id = i.id; a.append(novo('h3', { textContent: i.titulo || i.nome }), novo('p', { className: 'nota', textContent: `${i.nome} · ${quandoTexto(i.quando)}` }));
   a.append(novo('ul', {}, ...redes.filter(([, x]) => x.estado !== 'publicado').map(([r, x]) => {
-    const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.estado === 'preparado' && !i.textos[r] ? ' (sem texto)' : ''}${x.erro ? `. ${x.erro}` : ''} `); return li;
+    const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.estado === 'programado' && x.quando !== i.quando ? ` para ${quandoTexto(x.quando)}${x.limite ? ` (o Buffer aceita ${x.limite} por dia no YouTube)` : ''}` : ''}${x.estado === 'preparado' && !i.textos[r] ? ' (sem texto)' : ''}${x.erro ? `. ${x.erro}` : ''} `); return li;
   })));
   if (i.enviando) a.append(novo('p', { className: 'nota', role: 'status', textContent: `${i.enviando}…` }));
   if (i.falha) a.append(novo('p', { className: 'erro', textContent: i.falha })); if (i.aviso) a.append(novo('p', { className: 'erro', textContent: i.aviso }));
