@@ -1,0 +1,10 @@
+{
+  "name": "meu-bot-buffer",
+  "version": "0.1.0",
+  "description": "Programa vídeos no Instagram, no X e no YouTube pelo Buffer (módulo do meu-bot, também roda pelo terminal).",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test tests/*.test.mjs", "pagina": "node buffer/server.mjs" }
+}

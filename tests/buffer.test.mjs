@@ -1,0 +1,62 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { Api } from '../buffer/api.mjs'; import { Posts, listarVideos, tamanho } from '../buffer/posts.mjs'; import { bufferFalso } from './buffer-falso.mjs';
+async function novo(t, { bytes = 1000, umPedido, parte } = {}) {
+  const f = await bufferFalso(); t.after(f.fechar); const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'buffer-'))), v = path.join(base, 'video/v191'); fs.mkdirSync(v, { recursive: true }); fs.writeFileSync(path.join(v, 'a.mp4'), Buffer.alloc(bytes, 7));
+  const o = { f, base, t: new Date('2026-12-27T10:00:00Z'), chave: 'chave-boa', ocupados: new Set(), marcados: [] };
+  o.serie = { videoDe: a => /video\/(v\d+)\//.exec(a)?.[1] ?? null, ocupado: x => o.ocupados.has(x), marcar: (x, q) => o.marcados.push([x, q]) };
+  o.abrir = () => new Posts({ pasta: path.join(base, 'dados'), api: new Api({ chave: () => o.chave, api: f.url, uploads: `${f.url}/uploads`, ...(umPedido ? { umPedido, parte } : {}) }), pastas: () => [path.join(base, 'video')], serie: o.serie, agora: () => new Date(o.t) });
+  o.p = o.abrir(); o.video = listarVideos([path.join(base, 'video')])[0].id;
+  o.pedido = (m = {}) => ({ video: o.video, redes: ['instagram', 'x', 'youtube'], quando: '2026-12-28T15:00:00Z', titulo: 'Título', textos: { instagram: 'Legenda', x: 'Curto', youtube: 'Descrição' }, canais: { instagram: 'ci', x: 'cx', youtube: 'cy' }, ...m });
+  o.publicados = () => JSON.parse(fs.readFileSync(path.join(base, 'dados/publicados.json'), 'utf8')); return o;
+}
+const estados = i => Object.fromEntries(Object.entries(i.redes).map(([k, r]) => [k, r.estado]));
+
+test('as três redes: um envio só, os dados de cada rede, e depois publicado com link', async t => {
+  const o = await novo(t), i = o.p.preparar(o.pedido()); assert.equal(o.f.pedidos, 0, 'preparar não fala com o Buffer'); await o.p.programar(i.id);
+  assert.deepEqual(estados(i), { instagram: 'programado', x: 'programado', youtube: 'programado' }); assert.equal(o.f.envios.length, 1); assert.deepEqual(o.f.meta, { filename: 'a.mp4', organizationId: 'o1' });
+  const de = c => o.f.posts.find(p => p.channelId === c).input; for (const c of ['ci', 'cx', 'cy']) { assert.equal(de(c).mode, 'customScheduled'); assert.equal(de(c).schedulingType, 'automatic'); assert.equal(de(c).dueAt, '2026-12-28T15:00:00.000Z'); assert.deepEqual(de(c).assets, [{ video: { id: o.f.envios[0] } }]); }
+  assert.deepEqual(de('ci').metadata, { instagram: { type: 'reel', shouldShareToFeed: true } }); assert.equal(de('cy').metadata.youtube.title, 'Título'); assert.equal(de('cx').metadata, undefined);
+  assert.deepEqual(o.marcados, [['v191', '2026-12-28T15:00:00.000Z']]); assert.deepEqual(o.publicados(), { posts: {}, youtube: ['v191'] });
+  await assert.rejects(o.p.programar(i.id), /já foram programadas/); assert.throws(() => o.p.remover(i.id), /Cancele-o lá/);
+  assert.equal(await o.p.conferir(), 0, 'antes da hora não pergunta'); o.t = new Date('2026-12-28T15:05:00Z');
+  Object.assign(o.f.posts[0], { status: 'sent', sentAt: '2026-12-28T15:01:00Z', externalLink: 'https://instagram.test/1' }); Object.assign(o.f.posts[1], { status: 'error', error: { message: 'vídeo longo' } }); Object.assign(o.f.posts[2], { status: 'sent', sentAt: '2026-12-28T15:02:00Z', externalLink: 'javascript:alert(1)' });
+  await o.p.conferir(); assert.deepEqual(estados(i), { instagram: 'publicado', x: 'erro', youtube: 'publicado' }); assert.equal(i.redes.instagram.link, 'https://instagram.test/1'); assert.equal(i.redes.youtube.link, null); assert.match(i.redes.x.erro, /vídeo longo/);
+  assert.deepEqual(Object.values(o.publicados().posts), [{ rede: 'instagram', em: '2026-12-28T15:01:00Z' }, { rede: 'youtube', em: '2026-12-28T15:02:00Z' }]);
+});
+test('falha em uma rede: tentar de novo refaz só ela, sem reenviar o vídeo', async t => {
+  const o = await novo(t), i = o.p.preparar(o.pedido()); o.f.modo.cx = 'recusa'; await o.p.programar(i.id); assert.deepEqual(estados(i), { instagram: 'programado', x: 'erro', youtube: 'programado' }); assert.match(i.redes.x.erro, /longo demais/);
+  o.p.editar(i.id, o.pedido({ redes: ['x'], textos: { x: 'Mais curto' }, quando: '2026-12-29T15:00:00Z' })); assert.equal(i.textos.instagram, 'Legenda'); assert.equal(i.redes.instagram.quando, '2026-12-28T15:00:00.000Z');
+  o.f.modo = {}; await o.p.programar(i.id); assert.equal(o.f.posts.length, 3); assert.equal(o.f.envios.length, 1); assert.equal(o.f.posts[2].text, 'Mais curto');
+});
+test('resposta perdida: procura no Buffer antes de repetir, mesmo depois de reabrir', async t => {
+  const o = await novo(t), id = o.p.preparar(o.pedido()).id; o.f.modo.cx = 'perdida'; o.f.modo.cy = 'some'; await o.p.programar(id); assert.deepEqual(estados(o.p.item(id)), { instagram: 'programado', x: 'duvida', youtube: 'duvida' });
+  assert.throws(() => o.p.remover(id)); o.f.modo = {}; o.p = o.abrir(); await o.p.programar(id);
+  assert.deepEqual(estados(o.p.item(id)), { instagram: 'programado', x: 'programado', youtube: 'programado' }); for (const c of ['ci', 'cx', 'cy']) assert.equal(o.f.posts.filter(p => p.channelId === c).length, 1, c);
+});
+test('queda no meio da criação (estado "criando") também procura antes', async t => {
+  const o = await novo(t), i = o.p.preparar(o.pedido({ redes: ['x'] })); await o.p.programar(i.id); i.redes.x.estado = 'criando'; delete i.redes.x.post; o.p.gravar(); o.p = o.abrir(); await o.p.programar(i.id); assert.equal(o.f.posts.length, 1);
+});
+test('a conta é sempre escolhida; conta pessoal do Instagram e conta desconectada não passam', async t => {
+  const o = await novo(t), tenta = async (m, re) => { const i = o.p.preparar(o.pedido(m)); await assert.rejects(o.p.programar(i.id), re); };
+  await tenta({ redes: ['youtube'], canais: {} }, /escolha a conta/); await tenta({ canais: { instagram: 'cp', x: 'cx', youtube: 'cy' } }, /conta pessoal/); await tenta({ redes: ['x'], canais: { x: 'cy' } }, /não está mais/);
+  o.f.canais[2].isDisconnected = true; await tenta({ redes: ['x'] }, /desconectou/); assert.equal(o.f.envios.length + o.f.criados, 0);
+});
+test('chave ruim, limite de pedidos, falta de permissão e fila cheia: frase clara, sem a chave', async t => {
+  const o = await novo(t), i = o.p.preparar(o.pedido()); const erro = async () => { try { await o.p.programar(i.id); } catch (e) { return e.message; } };
+  o.chave = 'chave-ruim'; const m = await erro(); assert.match(m, /recusou a chave/); assert.ok(!m.includes('chave-ruim')); o.chave = ''; assert.match(await erro(), /Falta a chave/); o.chave = 'chave-boa';
+  o.f.modo.limite = true; assert.match(await erro(), /2 min/); o.f.modo = { semPermissao: true }; assert.match(await erro(), /assets:write/); assert.equal(o.f.criados, 0);
+  o.f.modo = { cx: 'cheio' }; await o.p.programar(i.id); assert.match(i.redes.x.erro, /fila do seu plano/);
+});
+test('arquivo grande vai em partes, continua depois de uma queda e não segue para outro endereço', async t => {
+  const o = await novo(t, { bytes: 1050, umPedido: 500, parte: 200 }), i = o.p.preparar(o.pedido({ redes: ['x'] })); o.f.modo.cairParte = true; await o.p.programar(i.id); assert.equal(o.f.partes, 5); assert.equal(o.f.envios.length, 1); assert.equal(i.redes.x.estado, 'programado');
+  const j = o.p.preparar(o.pedido({ redes: ['x'] })); o.f.modo.outroLugar = true; await assert.rejects(o.p.programar(j.id), /endereço inesperado/);
+});
+test('vídeo da série já na agenda não vai de novo ao YouTube', async t => {
+  const o = await novo(t); o.ocupados.add('v191'); const i = o.p.preparar(o.pedido()); await assert.rejects(o.p.programar(i.id), /v191 já está/); assert.equal(o.f.envios.length, 0);
+  o.p.editar(i.id, o.pedido({ redes: ['instagram', 'x'] })); await o.p.programar(i.id); assert.deepEqual(o.marcados, []); assert.deepEqual(o.publicados().youtube, []);
+});
+test('limites de texto, título, hora e pedidos inválidos', async t => {
+  const o = await novo(t); assert.equal(tamanho('x', 'oi 😀 https://exemplo.com/um/endereco/bem/longo'), 29); assert.equal(tamanho('x', 'ação…'), 6); assert.equal(tamanho('instagram', 'a\nb'), 4);
+  const p = m => o.p.problemas(o.p.preparar(o.pedido(m))).join(' '); assert.equal(p({}), ''); assert.match(p({ textos: { x: 'a'.repeat(281) } }), /281/); assert.match(p({ titulo: '' }), /falta o título/); assert.match(p({ titulo: 'a<b' }), /</); assert.match(p({ quando: '2026-12-27T10:01:00Z' }), /2 minutos/);
+  assert.throws(() => o.p.preparar(o.pedido({ video: '../../etc/passwd' })), /Não achei/); assert.throws(() => o.p.preparar(o.pedido({ redes: ['constructor'] })), /rede/); assert.throws(() => o.p.item('__proto__'), /Não achei/); assert.equal(fs.statSync(path.join(o.base, 'dados/estado.json')).mode & 0o777, 0o600);
+});

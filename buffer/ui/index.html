@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Buffer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="estilo.css"></head>
+<body><main>
+  <header><h1>Programar um vídeo</h1><p id="erro" class="erro" role="alert" hidden></p></header>
+  <form id="form" autocomplete="off">
+    <div class="video">
+      <label for="video">Vídeo</label><select id="video" required></select>
+      <label class="botao" for="arquivo">Enviar vídeo do computador</label><input id="arquivo" type="file" accept="video/mp4,video/quicktime,video/webm,.m4v">
+      <p id="envio" class="nota" role="status"></p>
+      <video id="previa" controls muted playsinline preload="metadata" hidden></video>
+    </div>
+    <div class="campos">
+      <fieldset><legend>Redes e contas</legend><div id="redes"></div></fieldset>
+      <div id="textos"></div>
+      <label for="quando">Data e hora</label><input id="quando" type="datetime-local" required><p class="nota" id="dia"></p>
+      <ul id="problemas" class="erro"></ul>
+      <div class="acoes"><button id="salvar">Salvar para conferir</button><button type="button" id="cancelar" class="leve" hidden>Cancelar edição</button></div>
+    </div>
+  </form>
+  <h2>Na fila e publicados</h2>
+  <div id="itens"></div>
+</main><script src="app.js"></script></body></html>

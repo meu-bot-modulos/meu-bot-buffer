@@ -1,0 +1,40 @@
+{
+  "produto": "meu-bot-buffer",
+  "modulos": [{
+    "id": "buffer",
+    "rotulo": "Buffer",
+    "descricao": "Programe um vídeo no Instagram, no X e no YouTube Shorts de uma vez, pelo Buffer. Você escolhe o vídeo, revê a legenda de cada rede, confere a conta e clica em Programar.",
+    "versao": "0.1.0",
+    "pasta": "buffer",
+    "instalar": "instalar.sh",
+    "desinstalar": "desinstalar.sh",
+    "testar": "testar.sh",
+    "categoria": "Produtividade",
+    "exemplos": ["Prepare o último vídeo no Buffer para amanhã às 12h.", "O que está programado no Buffer?"],
+    "credenciais": [
+      { "chave": "BUFFER_API_KEY", "rotulo": "Chave do Buffer", "ajuda": "No Buffer: Settings, API. Ao criar a chave, marque a permissão de enviar mídia (assets:write)." }
+    ],
+    "opcoes": [
+      { "chave": "PASTAS", "rotulo": "Pastas dos vídeos", "tipo": "texto", "padrao": "~/Desktop/vídeos/flovatar/entregas/3-videos", "ajuda": "Pastas na máquina do módulo. Mais de uma: separe com ponto e vírgula. Vídeo que está no seu computador você envia pela página." },
+      { "chave": "SERIE_DIR", "rotulo": "Pasta da série com agenda no YouTube", "tipo": "texto", "padrao": "~/Desktop/vídeos", "ajuda": "Se ela tiver a agenda da série, o módulo não programa o mesmo vídeo duas vezes no YouTube." }
+    ],
+    "pagina": { "rotulo": "Buffer", "porta": 8890, "caminho": "/" },
+    "guia": {
+      "paraQue": "Publicar o mesmo vídeo em três redes com uma conferência só.",
+      "cuidados": [
+        "Nada vai para o Buffer sem o seu clique em Programar. Pelo chat, o agente só prepara.",
+        "Confira a conta de cada rede: o mesmo Buffer pode ter contas de outras pessoas ou clientes.",
+        "No Instagram, a conta precisa ser comercial ou de criador. Em conta pessoal o Buffer só manda lembrete.",
+        "Para cancelar ou mudar um post já programado, use o Buffer.",
+        "A chave dá acesso a todas as contas do seu Buffer. Ela fica guardada na máquina do módulo: numa máquina compartilhada, quem a administra a alcança."
+      ],
+      "texto": ["Escolha ou envie o vídeo, escreva a legenda, confira a conta e a hora, salve e clique em Programar. A página mostra quando cada rede publicou, com o link."]
+    },
+    "passos": [
+      { "id": "chave", "titulo": "Cole a chave do Buffer", "texto": "Crie a chave em Settings, API, com a permissão de enviar mídia, e cole no campo do módulo.", "conclui": "credenciais" },
+      { "id": "ligar", "titulo": "Ligue o módulo", "texto": "O instalador sobe a página na máquina. Os vídeos do seu computador você envia por ela.", "conclui": "ligado" },
+      { "id": "testar", "titulo": "Teste a conexão", "texto": "O teste confere a chave e as contas conectadas.", "conclui": "testado" }
+    ],
+    "requisitos": ["Node 20 ou mais novo nesta máquina", "Uma conta no Buffer com as redes conectadas", "Opcional: ffmpeg, para enviar uma cópia mais leve de vídeos pesados"]
+  }]
+}
