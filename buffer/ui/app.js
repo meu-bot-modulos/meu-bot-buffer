@@ -1,6 +1,7 @@
 const el = id => document.getElementById(id), novo = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
 const REDES = { instagram: { nome: 'Instagram', servico: 'instagram', max: 2200, campo: 'Legenda do Instagram' }, x: { nome: 'X', servico: 'twitter', max: 280, campo: 'Texto do X' }, youtube: { nome: 'YouTube', servico: 'youtube', max: 5000, campo: 'Descrição do YouTube' }, tiktok: { nome: 'TikTok', servico: 'tiktok', max: 2200, campo: 'Legenda do TikTok' }, linkedin: { nome: 'LinkedIn', servico: 'linkedin', max: 3000, campo: 'Texto do LinkedIn' }, substack: { nome: 'Substack', servico: 'substack', max: 10000, campo: 'Nota do Substack' } };
 const AVISOS = { ia: 'Feito com inteligência artificial', proprio: 'Divulga o meu próprio negócio' };
+const ESCREVER = 'Escrever título e descrição virais', ESTILO = 'chamativo'; // Post de rede é sempre no estilo viral; os outros ficam na página do Títulos
 let contas = [], chaves = [], ultimas = {}, videos = [], editando = null, itens = [], tela = '';
 const pedir = async (rota, corpo) => { const r = await fetch('api/' + rota, corpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) } : {}), j = await r.json(); if (!r.ok) throw new Error(j.erro || `erro ${r.status}`); return j; };
 const erro = m => { el('erro').hidden = !m; el('erro').textContent = m || ''; };
@@ -19,24 +20,22 @@ for (const [r, x] of Object.entries(REDES)) {
 }
 // — título e descrição do YouTube escritos pelo módulo Títulos, a partir da fala do vídeo —
 function doTitulos() {
-  const estilo = novo('select', { id: 'titulos-estilo' }, ...['Chamativo', 'Profissional', 'Educativo', 'Neutro'].map(t => novo('option', { value: t.toLowerCase(), textContent: t })));
-  return novo('div', { id: 'titulos', className: 'campo', hidden: true }, novo('label', { htmlFor: 'titulos-estilo', textContent: 'Escrever título e descrição pela fala do vídeo' }),
-    novo('div', { className: 'linha' }, estilo, novo('button', { type: 'button', id: 'titulos-escrever', className: 'leve', textContent: 'Escrever', onclick: escreverTextos })),
+  return novo('div', { id: 'titulos', className: 'campo', hidden: true }, novo('button', { type: 'button', id: 'titulos-escrever', className: 'leve', textContent: ESCREVER, onclick: escreverTextos }),
     novo('p', { id: 'titulos-aviso', className: 'nota', role: 'status' }), novo('div', { id: 'titulos-opcoes' }));
 }
-let vez = 0, usado = ''; // `vez`: trocar de vídeo abandona a espera; `usado`: vídeo e estilo que já estão nos campos
+let vez = 0, usado = ''; // `vez`: trocar de vídeo abandona a espera; `usado`: o vídeo cujos textos já estão nos campos
 const avisoTitulos = (m = '', ruim = false) => { el('titulos-aviso').textContent = m; el('titulos-aviso').className = ruim ? 'erro' : 'nota'; };
-function pararTitulos() { vez++; usado = ''; avisoTitulos(); el('titulos-opcoes').replaceChildren(); el('titulos-escrever').disabled = false; el('titulos-escrever').textContent = 'Escrever'; }
+function pararTitulos() { vez++; usado = ''; avisoTitulos(); el('titulos-opcoes').replaceChildren(); el('titulos-escrever').disabled = false; el('titulos-escrever').textContent = ESCREVER; }
 const por = (id, v) => { el(id).value = v; el(id).contar(); };
 function usarTextos(t) {
   por('titulo', t.titulos[0]); por('texto-youtube', t.descricao);
   el('titulos-opcoes').replaceChildren(novo('fieldset', { className: 'avisos' }, novo('legend', { textContent: 'Escolha o título' }), ...t.titulos.map((x, n) => novo('label', {}, novo('input', { type: 'radio', name: 'titulo-opcao', checked: !n, onchange: () => por('titulo', x) }), x))));
 }
 async function escreverTextos() {
-  const video = el('video').value, estilo = el('titulos-estilo').value; if (!video) return avisoTitulos('Escolha o vídeo primeiro.', true);
+  const video = el('video').value; if (!video) return avisoTitulos('Escolha o vídeo primeiro.', true);
   const minha = ++vez, b = el('titulos-escrever'), antes = el('titulo').value + '\n' + el('texto-youtube').value; b.disabled = true; avisoTitulos('Mandando o vídeo para o Títulos');
   try {
-    let p = (await pedir('titulos', { video, estilo, denovo: usado === `${video} ${estilo}` })).pedido;
+    let p = (await pedir('titulos', { video, estilo: ESTILO, denovo: usado === video })).pedido;
     while (minha === vez && !['pronto', 'erro'].includes(p?.estado)) {
       avisoTitulos(p?.estado === 'ouvindo' ? `Transcrevendo a fala: ${Math.floor(p.andamento * 100)}%` : p?.estado === 'escrevendo' ? 'O Claude está escrevendo' : 'Na fila do Títulos');
       await new Promise(ok => setTimeout(ok, 1500)); if (minha === vez) p = (await pedir(`titulos?video=${video}`)).pedido;
@@ -44,7 +43,7 @@ async function escreverTextos() {
     }
     if (minha !== vez) return;
     if (p.estado === 'erro') throw new Error(p.erro);
-    const pronto = () => { usarTextos(p.textos); usado = `${video} ${p.estilo}`; b.textContent = 'Escrever de novo'; avisoTitulos(p.textos.avisos.length ? `Confira antes de usar: ${p.textos.avisos.join('; ')}.` : 'Textos prontos. Leia e ajuste antes de salvar.', p.textos.avisos.length > 0); };
+    const pronto = () => { usarTextos(p.textos); usado = video; b.textContent = 'Escrever de novo'; avisoTitulos(p.textos.avisos.length ? `Confira antes de usar: ${p.textos.avisos.join('; ')}.` : 'Textos prontos. Leia e ajuste antes de salvar.', p.textos.avisos.length > 0); };
     // A pessoa escreveu enquanto esperava: o texto dela só sai se ela quiser.
     if (el('titulo').value + '\n' + el('texto-youtube').value === antes) pronto();
     else { avisoTitulos('Textos prontos. Você mexeu nos campos enquanto isso.'); el('titulos-opcoes').replaceChildren(novo('button', { type: 'button', className: 'leve', textContent: 'Trocar pelos do Títulos', onclick: pronto })); }
