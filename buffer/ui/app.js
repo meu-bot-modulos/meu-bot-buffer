@@ -12,10 +12,43 @@ for (const [r, x] of Object.entries(REDES)) {
   const marca = novo('input', { type: 'checkbox', id: `usa-${r}` }), conta = novo('select', { id: `conta-${r}`, ariaLabel: `Conta do ${x.nome}` });
   el('redes').append(novo('div', { className: 'rede', id: `rede-${r}` }, novo('label', {}, marca, x.nome), conta)); marca.onchange = desenhar;
   const campos = novo('div', { id: `campos-${r}` });
-  if (r === 'youtube') campos.append(campo('titulo', 'Título do YouTube', 'input', 100));
+  if (r === 'youtube') campos.append(doTitulos(), campo('titulo', 'Título do YouTube', 'input', 100));
   campos.append(campo(`texto-${r}`, x.campo, 'textarea', x.max));
   if (r === 'tiktok') campos.append(novo('fieldset', { className: 'avisos' }, novo('legend', { textContent: 'O TikTok pede para avisar' }), ...Object.entries(AVISOS).map(([k, t]) => novo('label', {}, novo('input', { type: 'checkbox', id: `tiktok-${k}` }), t))));
   el('textos').append(campos);
+}
+// — título e descrição do YouTube escritos pelo módulo Títulos, a partir da fala do vídeo —
+function doTitulos() {
+  const estilo = novo('select', { id: 'titulos-estilo' }, ...['Chamativo', 'Profissional', 'Educativo', 'Neutro'].map(t => novo('option', { value: t.toLowerCase(), textContent: t })));
+  return novo('div', { id: 'titulos', className: 'campo', hidden: true }, novo('label', { htmlFor: 'titulos-estilo', textContent: 'Escrever título e descrição pela fala do vídeo' }),
+    novo('div', { className: 'linha' }, estilo, novo('button', { type: 'button', id: 'titulos-escrever', className: 'leve', textContent: 'Escrever', onclick: escreverTextos })),
+    novo('p', { id: 'titulos-aviso', className: 'nota', role: 'status' }), novo('div', { id: 'titulos-opcoes' }));
+}
+let vez = 0, usado = ''; // `vez`: trocar de vídeo abandona a espera; `usado`: vídeo e estilo que já estão nos campos
+const avisoTitulos = (m = '', ruim = false) => { el('titulos-aviso').textContent = m; el('titulos-aviso').className = ruim ? 'erro' : 'nota'; };
+function pararTitulos() { vez++; usado = ''; avisoTitulos(); el('titulos-opcoes').replaceChildren(); el('titulos-escrever').disabled = false; el('titulos-escrever').textContent = 'Escrever'; }
+const por = (id, v) => { el(id).value = v; el(id).contar(); };
+function usarTextos(t) {
+  por('titulo', t.titulos[0]); por('texto-youtube', t.descricao);
+  el('titulos-opcoes').replaceChildren(novo('fieldset', { className: 'avisos' }, novo('legend', { textContent: 'Escolha o título' }), ...t.titulos.map((x, n) => novo('label', {}, novo('input', { type: 'radio', name: 'titulo-opcao', checked: !n, onchange: () => por('titulo', x) }), x))));
+}
+async function escreverTextos() {
+  const video = el('video').value, estilo = el('titulos-estilo').value; if (!video) return avisoTitulos('Escolha o vídeo primeiro.', true);
+  const minha = ++vez, b = el('titulos-escrever'), antes = el('titulo').value + '\n' + el('texto-youtube').value; b.disabled = true; avisoTitulos('Mandando o vídeo para o Títulos');
+  try {
+    let p = (await pedir('titulos', { video, estilo, denovo: usado === `${video} ${estilo}` })).pedido;
+    while (minha === vez && !['pronto', 'erro'].includes(p?.estado)) {
+      avisoTitulos(p?.estado === 'ouvindo' ? `Transcrevendo a fala: ${Math.floor(p.andamento * 100)}%` : p?.estado === 'escrevendo' ? 'O Claude está escrevendo' : 'Na fila do Títulos');
+      await new Promise(ok => setTimeout(ok, 1500)); if (minha === vez) p = (await pedir(`titulos?video=${video}`)).pedido;
+      if (!p) throw new Error('O vídeo saiu da lista do Títulos. Tente de novo.');
+    }
+    if (minha !== vez) return;
+    if (p.estado === 'erro') throw new Error(p.erro);
+    const pronto = () => { usarTextos(p.textos); usado = `${video} ${p.estilo}`; b.textContent = 'Escrever de novo'; avisoTitulos(p.textos.avisos.length ? `Confira antes de usar: ${p.textos.avisos.join('; ')}.` : 'Textos prontos. Leia e ajuste antes de salvar.', p.textos.avisos.length > 0); };
+    // A pessoa escreveu enquanto esperava: o texto dela só sai se ela quiser.
+    if (el('titulo').value + '\n' + el('texto-youtube').value === antes) pronto();
+    else { avisoTitulos('Textos prontos. Você mexeu nos campos enquanto isso.'); el('titulos-opcoes').replaceChildren(novo('button', { type: 'button', className: 'leve', textContent: 'Trocar pelos do Títulos', onclick: pronto })); }
+  } catch (e) { if (minha === vez) avisoTitulos(e.message, true); } finally { if (minha === vez) b.disabled = false; }
 }
 function campo(id, rotulo, tag, max) {
   const c = novo('span', { className: 'conta' }), i = novo(tag, { id }), l = novo('label', { htmlFor: id }, rotulo, c);
@@ -46,7 +79,7 @@ function encherContas(escolhidas = {}) {
 }
 const mostrarDia = () => { const d = new Date(el('quando').value); el('dia').textContent = Number.isNaN(+d) ? '' : quandoTexto(d); };
 el('quando').oninput = mostrarDia;
-el('video').onchange = () => { const v = el('video').value; el('previa').hidden = !v; if (v) el('previa').src = `api/video?id=${v}`; else el('previa').removeAttribute('src'); };
+el('video').onchange = () => { pararTitulos(); const v = el('video').value; el('previa').hidden = !v; if (v) el('previa').src = `api/video?id=${v}`; else el('previa').removeAttribute('src'); };
 // Post novo já vem com as redes conectadas marcadas, cada uma na conta que contaPronta escolheu; a pessoa desmarca o que não quiser.
 function marcarProntas() { for (const [r, x] of Object.entries(REDES)) { const c = contas.find(y => y.id === el(`conta-${r}`).value && y.servico === x.servico); el(`usa-${r}`).checked = !!c && serve(c); } }
 function limpar() {
@@ -92,7 +125,7 @@ function cartao(i) {
 }
 async function agir(ev, rota, i) { ev.target.disabled = true; erro(''); try { await pedir(rota, { id: i.id }); if (rota === 'remover' && editando === i.id) limpar(); tela = ''; await atualizar(); if (rota === 'programar') for (let k = 0; k < 6 && itens.find(x => x.id === i.id)?.enviando; k++) { await new Promise(ok => setTimeout(ok, 500)); await atualizar(); } } catch (e) { erro(e.message); ev.target.disabled = false; } }
 async function atualizar() {
-  const j = await pedir('estado'); itens = j.itens.filter(i => i.enviando || i.aviso || Object.values(i.redes).some(r => r.estado !== 'publicado')); ultimas = j.ultimas; const t = JSON.stringify([j, contas]); if (t === tela) return; tela = t;
+  const j = await pedir('estado'); itens = j.itens.filter(i => i.enviando || i.aviso || Object.values(i.redes).some(r => r.estado !== 'publicado')); ultimas = j.ultimas; el('titulos').hidden = !j.titulos; const t = JSON.stringify([j, contas]); if (t === tela) return; tela = t;
   el('itens').replaceChildren(...(itens.length ? itens.map(cartao) : [novo('p', { className: 'nota', textContent: 'Nada na fila. Escolha um vídeo acima e salve.' })]));
 }
 // — os Buffers conectados: a chave entra e nunca volta à página —

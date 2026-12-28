@@ -4,7 +4,7 @@
 // Programar só pela página: exige o cookie dela e a origem dela. Quem usa o token direto (a linha de comando) só prepara.
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process'; import { pipeline } from 'node:stream/promises'; import { Transform } from 'node:stream'; import { fileURLToPath } from 'node:url';
-import { Api } from './api.mjs'; import { Chaves } from './chaves.mjs'; import { aprontar } from './video.mjs'; import { Posts, casa, listarVideos } from './posts.mjs';
+import { Api } from './api.mjs'; import { Chaves } from './chaves.mjs'; import { aprontar } from './video.mjs'; import { Posts, casa, listarVideos } from './posts.mjs'; import { Titulos } from './titulos.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), UI = path.join(AQUI, 'ui');
 const PORTA = Number(process.env.PORTA || 8890), CASA = os.homedir();
@@ -27,6 +27,7 @@ const serie = {
   },
 };
 const api = new Chaves({ arquivo: ENV.replace(/(\.env)?$/, '.chaves.json'), principal: chave, criar: chave => new Api({ chave, ...(process.env.BUFFER_API_TESTE ? { api: process.env.BUFFER_API_TESTE, uploads: `${process.env.BUFFER_API_TESTE}/uploads` } : {}) }) });
+const titulos = new Titulos(), videoDe = id => { const v = listarVideos(pastas()).find(x => x.id === id); if (!v) throw new Error('Não achei o vídeo nas pastas do módulo.'); return v; };
 const posts = new Posts({ pasta: DADOS, api, pastas, serie, aprontar });
 
 // Cópia de vídeo que ficou de um envio interrompido.
@@ -92,6 +93,7 @@ export const servidor = http.createServer(async (req, res) => {
         if (rota === '/api/chave') return json(res, 200, await api.adicionar(c.chave)); // o terminal também pode: guardar chave não programa nada
         if (rota === '/api/chave-remover') { api.remover(c.id, posts.pendentes()); return json(res, 200, { ok: true }); } // sem botão na página: um clique errado tirava as redes
         if (!daPagina || origem === undefined) return json(res, 403, { erro: 'Isto só pela página do módulo.' });
+        if (rota === '/api/titulos') return json(res, 200, { pedido: await titulos.escrever(videoDe(c.video), c.estilo, c.denovo === true) });
         if (rota === '/api/editar') { const i = posts.editar(c.id, c); return json(res, 200, { id: i.id, problemas: posts.problemas(i) }); }
         if (rota === '/api/remover') { posts.remover(c.id); return json(res, 200, { ok: true }); }
         if (rota === '/api/programar') {
@@ -105,7 +107,8 @@ export const servidor = http.createServer(async (req, res) => {
     }
     if (req.method !== 'GET') return json(res, 405, { erro: 'método' });
     if (rota === '/api/saude') return json(res, 200, { ok: true });
-    if (rota === '/api/estado') return json(res, 200, { itens: posts.lista().map(i => ({ ...i, falha: falha[i.id] || null })), ultimas: posts.ultimas(), temChave: api.todas().length > 0 });
+    if (rota === '/api/estado') return json(res, 200, { itens: posts.lista().map(i => ({ ...i, falha: falha[i.id] || null })), ultimas: posts.ultimas(), temChave: api.todas().length > 0, titulos: titulos.ligado() });
+    if (rota === '/api/titulos') { try { return json(res, 200, { pedido: await titulos.estado(videoDe(u.searchParams.get('video'))) }); } catch (e) { return json(res, 400, { erro: e.message }); } }
     if (rota === '/api/videos') return json(res, 200, { videos: listarVideos(pastas()).map(({ arquivo, ...v }) => ({ ...v, serie: serie.videoDe(arquivo) })) });
     if (rota === '/api/contas') {
       try { const l = await lerContas(u.searchParams.get('fresco') === '1'); return json(res, 200, { contas: l.map(({ org, ...c }) => c), chaves: listarChaves(l, l.falhas), ...(l.falhas.length ? { erro: l.falhas.map(f => f.erro).join(' ') } : {}) }); }
