@@ -4,7 +4,7 @@ Módulo do [meu-bot](https://agentesgrok.com) que programa um vídeo no **Instag
 
 ## Como incluir
 
-1. No app, abra **Módulos** e, em **Meus módulos**, cole `diegofornalha/meu-bot-buffer` e clique em **Importar pelo link**.
+1. No app, abra **Módulos** e, em **Meus módulos**, cole `meu-bot-modulos/meu-bot-buffer` e clique em **Importar pelo link**.
 2. Confira a prévia e clique em **Instalar**.
 3. Cole a chave do Buffer (**Settings › API**, com a permissão de enviar mídia, `assets:write`), ligue o módulo e use **Testar conexão**.
 4. Tem redes em outro Buffer (por exemplo, o X)? Na página do módulo, em **Contas do Buffer**, adicione a chave dele. O mesmo vídeo sai nas redes de todos com um clique só. Para tirar uma chave, peça ao agente no chat.
