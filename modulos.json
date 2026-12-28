@@ -4,7 +4,7 @@
     "id": "buffer",
     "rotulo": "Buffer",
     "descricao": "Programe um vídeo no Instagram, no X, no YouTube Shorts, no TikTok, no LinkedIn e no Substack de uma vez, pelo Buffer. Você escolhe o vídeo, revê a legenda de cada rede, confere a conta e clica em Programar.",
-    "versao": "0.7.2",
+    "versao": "0.8.0",
     "pasta": "buffer",
     "instalar": "instalar.sh",
     "desinstalar": "desinstalar.sh",
@@ -28,7 +28,7 @@
         "Para cancelar ou mudar um post já programado, use o Buffer.",
         "Cada chave dá acesso a todas as contas daquele Buffer. Ela fica guardada na máquina do módulo: numa máquina compartilhada, quem a administra a alcança."
       ],
-      "texto": ["Escolha ou envie o vídeo, escreva a legenda, confira a conta e a hora, salve e clique em Programar. Quando o vídeo sai em todas as redes, ele some da lista sozinho."]
+      "texto": ["Escolha ou envie o vídeo, escreva a legenda, confira a conta e a hora, salve e clique em Programar. Quando o vídeo sai em todas as redes, ele some da lista sozinho. Se a fila do seu plano no Buffer estiver cheia, o post fica na fila de espera e entra sozinho quando abrir vaga."]
     },
     "passos": [
       { "id": "chave", "titulo": "Cole a chave do Buffer", "texto": "Crie a chave em Settings, API, com a permissão de enviar mídia, e cole no campo do módulo.", "conclui": "credenciais" },

@@ -16,6 +16,7 @@ Pelo terminal: `npm run pagina` e abra http://127.0.0.1:8890.
 Escolha um vídeo da máquina, ou envie um do seu computador, reveja a legenda e a conta de cada rede, marque a hora, salve e clique em **Programar**. O arquivo vai direto para o Buffer, que publica na hora marcada.
 
 - Nada é programado sem o clique na página. A linha de comando (`buffer/cli.mjs`), usada pelo chat, só lê e prepara.
+- **Fila cheia:** o plano grátis do Buffer aceita 10 posts por conta. O que não couber fica **na fila de espera** e entra sozinho quando um post sai, o de data mais próxima primeiro. O módulo precisa estar ligado. Se a hora do post passar antes de abrir vaga, ele avisa e você escolhe outra data; o YouTube, quando as outras redes já saíram, vai para a próxima hora livre.
 - Com o módulo Títulos ligado na mesma máquina, **Escrever título e descrição virais** preenche o YouTube a partir da fala do vídeo. Você escolhe entre três títulos e ajusta antes de salvar. A descrição vai sem capítulos, que não funcionam em Short, e com até três hashtags.
 - Se uma rede falhar, **Tentar de novo** refaz só ela. Se a resposta do Buffer se perder, o módulo procura o post lá antes de criar outro.
 - No TikTok, marque na página se o vídeo foi feito com IA ou divulga o seu próprio negócio: a rede exige esses avisos.
