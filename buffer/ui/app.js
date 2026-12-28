@@ -31,11 +31,14 @@ function tamanho(id, t) {
   for (const { segment: s } of new Intl.Segmenter('pt').segment(t)) n += /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s) ? 2 : [...s].length; return n;
 }
 function desenhar() { for (const r in REDES) { el(`campos-${r}`).hidden = !el(`usa-${r}`).checked; } }
+const serve = c => !c.desconectado && !c.travado && !c.pausado;
+/** A conta que já vem escolhida: a primeira das preferidas que ainda existe ou, se só uma da rede serve, ela. Com várias e nenhuma conhecida, a pessoa escolhe. */
+function contaPronta(l, ...preferidas) { const p = preferidas.find(id => id && l.some(c => c.id === id)), boas = l.filter(serve); return p || (boas.length === 1 ? boas[0].id : ''); }
 function encherContas(escolhidas = {}) {
   for (const [r, x] of Object.entries(REDES)) {
-    const s = el(`conta-${r}`), l = contas.filter(c => c.servico === x.servico), antes = escolhidas[r] || s.value || ultimas[r] || '';
+    const s = el(`conta-${r}`), l = contas.filter(c => c.servico === x.servico), pronta = contaPronta(l, escolhidas[r], s.value, ultimas[r]);
     s.replaceChildren(novo('option', { value: '', textContent: l.length ? 'Escolha a conta' : 'Nenhuma conta no Buffer' }), ...l.map(c => novo('option', { value: c.id, textContent: c.nome + (c.desconectado ? ' (desconectada)' : c.travado ? ' (travada)' : c.pausado ? ' (fila pausada)' : '') })));
-    s.value = l.some(c => c.id === antes) ? antes : ''; s.disabled = !l.length;
+    s.value = pronta; s.disabled = !l.length;
     // Rede sem conta não aparece; só fica se o rascunho aberto já a usa, para dar para desmarcar.
     el(`rede-${r}`).hidden = !l.length && !el(`usa-${r}`).checked;
   }
@@ -44,11 +47,11 @@ function encherContas(escolhidas = {}) {
 const mostrarDia = () => { const d = new Date(el('quando').value); el('dia').textContent = Number.isNaN(+d) ? '' : quandoTexto(d); };
 el('quando').oninput = mostrarDia;
 el('video').onchange = () => { const v = el('video').value; el('previa').hidden = !v; if (v) el('previa').src = `api/video?id=${v}`; else el('previa').removeAttribute('src'); };
-// Post novo já vem com as redes em que a pessoa programou antes, na última conta; ela desmarca o que não quiser.
-function marcarUsadas() { for (const [r, x] of Object.entries(REDES)) { const c = contas.find(y => y.id === el(`conta-${r}`).value && y.servico === x.servico); el(`usa-${r}`).checked = !!c && c.id === ultimas[r] && !c.desconectado && !c.travado && !c.pausado; } }
+// Post novo já vem com as redes conectadas marcadas, cada uma na conta que contaPronta escolheu; a pessoa desmarca o que não quiser.
+function marcarProntas() { for (const [r, x] of Object.entries(REDES)) { const c = contas.find(y => y.id === el(`conta-${r}`).value && y.servico === x.servico); el(`usa-${r}`).checked = !!c && serve(c); } }
 function limpar() {
   editando = null; el('form').reset(); el('video').disabled = false; el('video').onchange(); el('problemas').replaceChildren(); el('cancelar').hidden = true; el('salvar').textContent = 'Salvar para conferir';
-  const d = new Date(Date.now() + 86400000); d.setHours(12, 0, 0, 0); el('quando').value = paraCampo(d); mostrarDia(); encherContas(); marcarUsadas(); desenhar(); for (const i of document.querySelectorAll('.campo input, .campo textarea')) i.contar();
+  const d = new Date(Date.now() + 86400000); d.setHours(12, 0, 0, 0); el('quando').value = paraCampo(d); mostrarDia(); encherContas(); marcarProntas(); desenhar(); for (const i of document.querySelectorAll('.campo input, .campo textarea')) i.contar();
 }
 el('cancelar').onclick = limpar;
 function editar(i) {

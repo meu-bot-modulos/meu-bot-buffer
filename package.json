@@ -1,6 +1,6 @@
 {
   "name": "meu-bot-buffer",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Programa vídeos no Instagram, no X, no YouTube, no TikTok, no LinkedIn e no Substack pelo Buffer (módulo do meu-bot, também roda pelo terminal).",
   "license": "MIT",
   "private": true,
