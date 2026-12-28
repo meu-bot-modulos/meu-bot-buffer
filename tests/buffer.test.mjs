@@ -45,7 +45,7 @@ test('chave ruim, limite de pedidos, falta de permissão e fila cheia: frase cla
   const o = await novo(t), i = o.p.preparar(o.pedido()); const erro = async () => { try { await o.p.programar(i.id); } catch (e) { return e.message; } };
   o.chave = 'chave-ruim'; const m = await erro(); assert.match(m, /recusou a chave/); assert.ok(!m.includes('chave-ruim')); o.chave = ''; assert.match(await erro(), /Falta a chave/); o.chave = 'chave-boa';
   o.f.modo.limite = true; assert.match(await erro(), /2 min/); o.f.modo = { semPermissao: true }; assert.match(await erro(), /assets:write/); assert.equal(o.f.criados, 0);
-  o.f.modo = { cx: 'cheio' }; await o.p.programar(i.id); assert.match(i.redes.x.erro, /fila do seu plano/);
+  o.f.modo = { cx: 'cheio' }; await o.p.programar(i.id); assert.deepEqual(estados(i), { instagram: 'programado', x: 'espera', youtube: 'programado' }); assert.equal(i.redes.x.erro, undefined);
 });
 test('arquivo grande vai em partes, continua depois de uma queda e não segue para outro endereço', async t => {
   const o = await novo(t, { bytes: 1050, umPedido: 500, parte: 200 }), i = o.p.preparar(o.pedido({ redes: ['x'] })); o.f.modo.cairParte = true; await o.p.programar(i.id); assert.equal(o.f.partes, 5); assert.equal(o.f.envios.length, 1); assert.equal(i.redes.x.estado, 'programado');
@@ -90,4 +90,25 @@ test('YouTube recusado antes, com a hora já passada: tentar de novo acha a vaga
   o.f.posts = o.f.posts.filter(p => p.id !== b.redes.youtube.post); b.redes.youtube = { estado: 'erro', quando: b.quando, erro: 'limite' }; o.t = new Date('2026-12-28T21:00:00Z'); const n = o.f.posts.length;
   await o.p.programar(b.id); assert.equal(b.redes.youtube.estado, 'programado'); assert.equal(b.redes.youtube.quando, '2026-12-29T15:10:00.000Z'); assert.equal(o.f.posts.length, n + 1);
   const c = o.p.preparar(o.pedido({ redes: ['youtube'], quando: '2026-12-28T20:00:00Z' })); await assert.rejects(o.p.programar(c.id), /2 minutos/, 'post novo no passado continua recusado');
+});
+test('fila cheia: espera, não gasta envio nem pedidos, e entra sozinho pela data quando um post sai', async t => {
+  const o = await novo(t), so = quando => o.p.preparar(o.pedido({ redes: ['x'], quando })), no = await so('2026-12-28T15:00:00Z'); await o.p.programar(no.id);
+  o.f.modo.cx = 'cheio'; const a = so('2026-12-30T15:00:00Z'), c = so('2027-01-02T15:00:00Z'), b = so('2026-12-31T15:00:00Z'); for (const i of [a, c, b]) await o.p.programar(i.id);
+  assert.deepEqual([a, b, c].map(i => i.redes.x.estado), ['espera', 'espera', 'espera']); assert.equal(o.f.envios.length, 2, 'quem entra atrás não envia o vídeo');
+  const n = o.f.pedidos; assert.equal(await o.p.avancar(), 0); assert.equal(o.f.pedidos, n, 'antes da hora não fala com o Buffer');
+  o.p = o.abrir(); o.t = new Date('2026-12-28T15:05:00Z'); Object.assign(o.f.posts[0], { status: 'sent', sentAt: '2026-12-28T15:01:00Z' }); await o.p.conferir();
+  o.f.modo = { cx: 'umaVaga' }; assert.equal(await o.p.avancar(), 1); const e = i => o.p.item(i.id).redes.x.estado; assert.deepEqual([a, b, c].map(e), ['programado', 'espera', 'espera']);
+  assert.equal(o.f.posts.at(-1).dueAt, '2026-12-30T15:00:00.000Z'); assert.equal(o.f.posts.length, 2);
+  o.f.modo = {}; assert.equal(await o.p.avancar(), 0); o.t = new Date('2026-12-28T22:00:00Z'); assert.equal(await o.p.avancar(), 2, 'vaga aberta à mão no Buffer'); assert.equal(o.f.posts.length, 4);
+});
+test('na espera dá para editar e tirar; hora passada vira erro e não trava os de trás; Buffer fora do ar não perde a vez', async t => {
+  const o = await novo(t), so = quando => o.p.preparar(o.pedido({ redes: ['x'], quando })); o.f.modo.cx = 'cheio'; const a = so('2026-12-28T15:00:00Z'), b = so('2026-12-31T15:00:00Z'), c = so('2027-01-02T15:00:00Z'); for (const i of [a, b, c]) await o.p.programar(i.id);
+  o.p.editar(b.id, o.pedido({ redes: ['x'], quando: '2026-12-31T15:00:00Z', textos: { x: 'Texto novo' } })); assert.equal(b.redes.x.estado, 'espera'); o.p.remover(c.id);
+  o.t = new Date('2026-12-28T16:00:00Z'); o.f.modo = { limite: true }; await o.p.avancar(); assert.deepEqual([a, b].map(i => i.redes.x.estado), ['espera', 'espera']);
+  o.t = new Date('2026-12-28T18:00:00Z'); o.f.modo = {}; assert.equal(await o.p.avancar(), 1); assert.match(a.redes.x.erro, /2 minutos/); assert.equal(b.redes.x.estado, 'programado'); assert.equal(o.f.posts[0].text, 'Texto novo');
+});
+test('ao abrir, a fila cheia que a versão antiga gravou como erro passa a esperar; outra recusa continua erro', async t => {
+  const o = await novo(t), i = o.p.preparar(o.pedido()), r = (canal, erro) => ({ estado: 'erro', canal, conta: 'x', org: 'o1', erro });
+  i.redes = { instagram: r('ci', 'Buffer: Vídeo longo demais'), x: r('cx', 'A fila do seu plano no Buffer está cheia. Tente de novo quando um post sair.'), youtube: r('cy', 'Buffer: You have already scheduled the maximum number of posts YouTube allows in a day (0). Please') }; o.p.gravar(); o.p = o.abrir();
+  assert.deepEqual(estados(o.p.item(i.id)), { instagram: 'erro', x: 'espera', youtube: 'espera' }); assert.equal(await o.p.avancar(), 2); assert.deepEqual(estados(o.p.item(i.id)), { instagram: 'erro', x: 'programado', youtube: 'programado' });
 });

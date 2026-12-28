@@ -4,6 +4,7 @@ import fs from 'node:fs'; import path from 'node:path';
 
 const UM_PEDIDO = 95 * 1024 * 1024; // o Buffer aceita 100 MB por pedido
 const PARTE = 48 * 1024 * 1024;
+export const FILA_CHEIA = 'FILA_CHEIA';
 /** `incerto`: não dá para saber se o Buffer fez o que foi pedido (a resposta se perdeu ou o servidor falhou). */
 export class ErroBuffer extends Error { constructor(m, { incerto = false, codigo = null } = {}) { super(m); this.incerto = incerto; this.codigo = codigo; } }
 
@@ -86,7 +87,7 @@ export class Api {
     const input = { channelId: canal, text: texto, schedulingType: 'automatic', mode: 'customScheduled', dueAt: quando, needsApproval: false, assets: [{ video: { id: asset } }], ...(metadata ? { metadata } : {}) };
     const r = (await this.gql('mutation($i: CreatePostInput!) { createPost(input: $i) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }', { i: input })).createPost;
     if (r?.post?.id) return r.post.id;
-    if (/limit reached|scheduled posts limit/i.test(r?.message || '')) throw new ErroBuffer('A fila do seu plano no Buffer está cheia. Tente de novo quando um post sair.');
+    if (/limit reached|scheduled posts limit/i.test(r?.message || '')) throw new ErroBuffer('A fila do seu plano no Buffer está cheia. Tente de novo quando um post sair.', { codigo: FILA_CHEIA });
     throw new ErroBuffer(r?.message ? `Buffer: ${String(r.message).slice(0, 300)}` : 'O Buffer não confirmou o post.', { incerto: !r?.message });
   }
   /** Um post pelo id, ou null se ele não existe mais no Buffer. */

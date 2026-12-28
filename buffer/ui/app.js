@@ -106,18 +106,19 @@ el('form').onsubmit = async ev => {
 };
 
 // — lista: só o que ainda não saiu; publicado em todas as redes, o item some sozinho —
-const FRASE = { preparado: 'esperando você programar', criando: 'sem confirmação do Buffer', duvida: 'sem confirmação do Buffer', programado: 'programado', erro: 'não foi' };
+const FRASE = { preparado: 'esperando você programar', criando: 'sem confirmação do Buffer', duvida: 'sem confirmação do Buffer', programado: 'programado', erro: 'não foi', espera: 'na fila de espera' };
+const ESPERA = { fila: 'A fila do Buffer está cheia; entra sozinho quando um post sair', dia: 'O Buffer não aceitou mais posts do YouTube por estes dias; tento de novo sozinho' };
 function cartao(i) {
-  const redes = Object.entries(i.redes), faltam = redes.filter(([, r]) => !['programado', 'publicado'].includes(r.estado)), presos = redes.some(([, r]) => !['preparado', 'erro'].includes(r.estado)), tentou = redes.some(([, r]) => r.estado !== 'preparado');
+  const redes = Object.entries(i.redes), faltam = redes.filter(([, r]) => !['programado', 'publicado'].includes(r.estado)), presos = redes.some(([, r]) => !['preparado', 'erro', 'espera'].includes(r.estado)), tentou = redes.some(([, r]) => r.estado !== 'preparado'), soEspera = faltam.every(([, r]) => r.estado === 'espera');
   const a = novo('article'); a.dataset.id = i.id; a.append(novo('h3', { textContent: i.titulo || i.nome }), novo('p', { className: 'nota', textContent: `${i.nome} · ${quandoTexto(i.quando)}` }));
   a.append(novo('ul', {}, ...redes.filter(([, x]) => x.estado !== 'publicado').map(([r, x]) => {
-    const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.estado === 'programado' && x.quando !== i.quando ? ` para ${quandoTexto(x.quando)}${x.limite ? ` (o Buffer aceita ${x.limite} por dia no YouTube)` : ''}` : ''}${x.estado === 'preparado' && !i.textos[r] ? ' (sem texto)' : ''}${x.erro ? `. ${x.erro}` : ''} `); return li;
+    const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.estado === 'programado' && x.quando !== i.quando ? ` para ${quandoTexto(x.quando)}${x.limite ? ` (o Buffer aceita ${x.limite} por dia no YouTube)` : ''}` : ''}${x.estado === 'preparado' && !i.textos[r] ? ' (sem texto)' : ''}${x.estado === 'espera' ? `. ${ESPERA[x.motivo]}` : ''}${x.erro ? `. ${x.erro}` : ''} `); return li;
   })));
   if (i.enviando) a.append(novo('p', { className: 'nota', role: 'status', textContent: `${i.enviando}…` }));
   if (i.falha) a.append(novo('p', { className: 'erro', textContent: i.falha })); if (i.aviso) a.append(novo('p', { className: 'erro', textContent: i.aviso }));
   const b = novo('div', { className: 'acoes' });
   if (faltam.length && !i.enviando) {
-    b.append(novo('button', { type: 'button', textContent: tentou ? 'Tentar de novo' : `Programar em ${faltam.length} ${faltam.length === 1 ? 'rede' : 'redes'}`, onclick: ev => agir(ev, 'programar', i) }), novo('button', { type: 'button', className: 'leve', textContent: 'Editar', onclick: () => editar(i) }));
+    b.append(novo('button', { type: 'button', textContent: soEspera ? 'Tentar agora' : tentou ? 'Tentar de novo' : `Programar em ${faltam.length} ${faltam.length === 1 ? 'rede' : 'redes'}`, onclick: ev => agir(ev, 'programar', i) }), novo('button', { type: 'button', className: 'leve', textContent: 'Editar', onclick: () => editar(i) }));
     if (!presos) b.append(novo('button', { type: 'button', className: 'leve', textContent: 'Tirar da lista', onclick: ev => agir(ev, 'remover', i) }));
   }
   if (b.childElementCount) a.append(b); return a;

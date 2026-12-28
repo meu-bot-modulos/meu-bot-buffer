@@ -35,6 +35,7 @@ export async function bufferFalso(porta = 0) {
     if (query.includes('createPost')) {
       const i = v.i, m = f.modo[i.channelId]; f.criados++; if (!eu.canais.some(x => x.id === i.channelId)) return h(200, { data: { createPost: { message: 'canal de outra chave' } } }); if (m === 'recusa') return h(200, { data: { createPost: { message: 'Vídeo longo demais' } } });
       if (m === 'cheio') return h(200, { data: { createPost: { message: 'Limit reached: Scheduled posts limit reached.' } } });
+      if (m === 'umaVaga') f.modo[i.channelId] = 'cheio';
       if (m === 'some') return req.socket.destroy();
       // como o Buffer: recusa se já há posts dele (não os feitos direto na rede) nas 24 horas em volta
       const L = f.limites[i.channelId]; if (L && f.posts.filter(p => p.channelId === i.channelId && p.via !== 'network' && Math.abs(new Date(p.dueAt) - new Date(i.dueAt)) <= 864e5).length >= L) return h(200, { data: { createPost: { message: `You have already scheduled the maximum number of posts YouTube allows in a day (${L}). Please consider scheduling this post for another day.` } } });

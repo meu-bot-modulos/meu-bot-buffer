@@ -130,6 +130,12 @@ async function vigiar() {
   conferindo = true; ultima = Date.now(); conferidos = k;
   try { await posts.conferir(); } catch (e) { log('conferir:', e.message); } finally { conferindo = false; }
 }
+// Quem espera vaga na fila do Buffer entra sozinho. Quase sempre não há nada a perguntar: avancar() só fala com o Buffer na hora marcada.
+let avancando = false;
+async function andar() {
+  await vigiar(); if (avancando) return; avancando = true;
+  try { const n = await posts.avancar(); if (n) log(`${n} post(s) saíram da espera`); } catch (e) { log('espera:', e.message); } finally { avancando = false; }
+}
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(0));
 servidor.requestTimeout = 60 * 60_000; // vídeo grande em conexão lenta
-servidor.listen(PORTA, '127.0.0.1', () => { log(`Buffer em http://127.0.0.1:${PORTA}${TOKEN_ARQ ? ' (com token)' : ''}`); faxina(); setInterval(faxina, 86400_000); vigiar(); setInterval(vigiar, Number(process.env.BUFFER_VIGIA_TESTE || 60_000)); });
+servidor.listen(PORTA, '127.0.0.1', () => { log(`Buffer em http://127.0.0.1:${PORTA}${TOKEN_ARQ ? ' (com token)' : ''}`); faxina(); setInterval(faxina, 86400_000); andar(); setInterval(andar, Number(process.env.BUFFER_VIGIA_TESTE || 60_000)); });
