@@ -24,6 +24,6 @@ Escolha um vídeo da máquina, ou envie um do seu computador, reveja a legenda e
 - O Buffer limita os posts por dia no YouTube (1 no plano grátis, em 24 horas corridas). Se o dia está cheio, só o YouTube vai para a próxima vaga, e a lista mostra a data; as outras redes saem na hora marcada.
 - A lista mostra só o que ainda não saiu: publicado em todas as redes, o vídeo some dela sozinho.
 - Cancelar ou mudar um post já programado é no Buffer.
-- A chave fica em `~/.config/meu-bot/modulos/buffer.env`, as adicionais em `buffer.chaves.json`, ao lado, e o histórico em `~/.local/share/meu-bot-buffer`. `publicados.json`, ao lado do histórico, diz a outros módulos o que já saiu.
+- A chave fica em `~/.config/meu-bot/modulos/buffer.env`, as adicionais em `buffer.chaves.json`, ao lado, e o histórico em `~/.local/share/meu-bot-buffer`. `publicados.json`, ao lado do histórico, diz a outros módulos (o Foco) o que já saiu e o que está programado para sair: só a rede e a hora de cada post, sem o texto.
 
 Testes: `npm test` (com um Buffer falso local; nada sai da máquina).

@@ -16,12 +16,14 @@ test('as três redes: um envio só, os dados de cada rede, e depois publicado co
   assert.deepEqual(estados(i), { instagram: 'programado', x: 'programado', youtube: 'programado' }); assert.equal(o.f.envios.length, 1); assert.deepEqual(o.f.meta, { filename: 'a.mp4', organizationId: 'o1' });
   const de = c => o.f.posts.find(p => p.channelId === c).input; for (const c of ['ci', 'cx', 'cy']) { assert.equal(de(c).mode, 'customScheduled'); assert.equal(de(c).schedulingType, 'automatic'); assert.equal(de(c).dueAt, '2026-12-28T15:00:00.000Z'); assert.deepEqual(de(c).assets, [{ video: { id: o.f.envios[0] } }]); }
   assert.deepEqual(de('ci').metadata, { instagram: { type: 'reel', shouldShareToFeed: true } }); assert.equal(de('cy').metadata.youtube.title, 'Título'); assert.equal(de('cx').metadata, undefined);
-  assert.deepEqual(o.marcados, [['v191', '2026-12-28T15:00:00.000Z']]); assert.deepEqual(o.publicados(), { posts: {}, youtube: ['v191'] });
+  assert.deepEqual(o.marcados, [['v191', '2026-12-28T15:00:00.000Z']]); assert.deepEqual(o.publicados().posts, {}); assert.deepEqual(o.publicados().youtube, ['v191']);
+  assert.deepEqual(Object.keys(o.publicados().programados).sort(), [i.redes.instagram.post, i.redes.x.post, i.redes.youtube.post].sort()); assert.deepEqual(o.publicados().programados[i.redes.youtube.post], { rede: 'youtube', quando: '2026-12-28T15:00:00.000Z' }, 'o Foco lê o que está programado para sair');
   await assert.rejects(o.p.programar(i.id), /já foram programadas/); assert.throws(() => o.p.remover(i.id), /Cancele-o lá/);
   assert.equal(await o.p.conferir(), 0, 'antes da hora não pergunta'); o.t = new Date('2026-12-28T15:05:00Z');
   Object.assign(o.f.posts[0], { status: 'sent', sentAt: '2026-12-28T15:01:00Z', externalLink: 'https://instagram.test/1' }); Object.assign(o.f.posts[1], { status: 'error', error: { message: 'vídeo longo' } }); Object.assign(o.f.posts[2], { status: 'sent', sentAt: '2026-12-28T15:02:00Z', externalLink: 'javascript:alert(1)' });
   await o.p.conferir(); assert.deepEqual(estados(i), { instagram: 'publicado', x: 'erro', youtube: 'publicado' }); assert.equal(i.redes.instagram.link, 'https://instagram.test/1'); assert.equal(i.redes.youtube.link, null); assert.match(i.redes.x.erro, /vídeo longo/);
   assert.deepEqual(Object.values(o.publicados().posts), [{ rede: 'instagram', em: '2026-12-28T15:01:00Z' }, { rede: 'youtube', em: '2026-12-28T15:02:00Z' }]);
+  assert.deepEqual(o.publicados().programados, {}, 'o que saiu ou deu erro deixa de estar por sair');
 });
 test('falha em uma rede: tentar de novo refaz só ela, sem reenviar o vídeo', async t => {
   const o = await novo(t), i = o.p.preparar(o.pedido()); o.f.modo.cx = 'recusa'; await o.p.programar(i.id); assert.deepEqual(estados(i), { instagram: 'programado', x: 'erro', youtube: 'programado' }); assert.match(i.redes.x.erro, /longo demais/);

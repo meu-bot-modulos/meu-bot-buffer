@@ -55,15 +55,17 @@ export class Posts {
     for (const i of Object.values(this.e.itens)) for (const [rede, r] of Object.entries(i.redes)) if (r.estado === 'erro' && !r.post && (r.erro?.startsWith(CHEIA) || LIMITE_DIA.test(r.erro))) i.redes[rede] = this.espera(r, r.erro.startsWith(CHEIA) ? 'fila' : 'dia', 0);
   }
   escrever(nome, o) { const a = path.join(this.pasta, nome), t = `${a}.novo`; fs.writeFileSync(t, JSON.stringify(o, null, 1), { mode: 0o600 }); fs.renameSync(t, a); }
-  /** Grava o estado e, ao lado, o que o Foco lê: os posts publicados e os vN da série que foram ao YouTube por aqui. */
+  /** Grava o estado e, ao lado, o que o Foco lê: os posts publicados, os vN da série que foram ao YouTube por aqui e os
+   * posts programados para sair (só a rede e a hora; quem espera vaga ainda não tem hora certa e não entra). */
   gravar() {
     this.escrever('estado.json', this.e);
-    const posts = {}, youtube = new Set();
+    const posts = {}, programados = {}, youtube = new Set();
     for (const i of Object.values(this.e.itens)) for (const [rede, r] of Object.entries(i.redes)) {
       if (rede === 'youtube' && i.serie && NO_AR.includes(r.estado)) youtube.add(i.serie);
       if (r.estado === 'publicado') posts[r.post] = { rede, em: r.em };
+      if (r.estado === 'programado' && r.post) programados[r.post] = { rede, quando: r.quando };
     }
-    this.escrever('publicados.json', { posts, youtube: [...youtube] });
+    this.escrever('publicados.json', { posts, youtube: [...youtube], programados });
   }
   item(id) { const i = Object.hasOwn(this.e.itens, id) ? this.e.itens[id] : null; if (!i) throw new Error('Não achei este item.'); return i; }
   lista() { return Object.values(this.e.itens).map(i => ({ ...i, arquivo: undefined, enviando: this.enviando.get(i.id) || null })).sort((a, b) => b.criado.localeCompare(a.criado)); }

@@ -138,4 +138,5 @@ async function andar() {
 }
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(0));
 servidor.requestTimeout = 60 * 60_000; // vídeo grande em conexão lenta
+posts.gravar(); // refaz o publicados.json ao subir: depois de uma atualização, o Foco já lê os campos novos sem esperar o próximo post
 servidor.listen(PORTA, '127.0.0.1', () => { log(`Buffer em http://127.0.0.1:${PORTA}${TOKEN_ARQ ? ' (com token)' : ''}`); faxina(); setInterval(faxina, 86400_000); andar(); setInterval(andar, Number(process.env.BUFFER_VIGIA_TESTE || 60_000)); });
