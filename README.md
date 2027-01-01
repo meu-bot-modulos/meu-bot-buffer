@@ -1,5 +1,7 @@
 # meu-bot-buffer
 
+[![MBP 1](https://img.shields.io/badge/MBP-1-2f6feb)](https://github.com/meu-bot-modulos/meu-bot-protocol)
+
 Módulo do [meu-bot](https://agentesgrok.com) que programa um vídeo no **Instagram**, no **X**, no **YouTube Shorts**, no **TikTok**, no **LinkedIn** e no **Substack** (como Note) de uma vez, pelo [Buffer](https://buffer.com).
 
 ## Como incluir
