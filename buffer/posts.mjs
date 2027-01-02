@@ -98,12 +98,14 @@ export class Posts {
     for (const r of d.redes) if (!presas.includes(r)) { redes[r] = i.redes[r] || { estado: 'preparado' }; textos[r] = d.textos[r]; if (d.canais[r]) canais[r] = d.canais[r]; }
     Object.assign(i, { redes, textos, canais, titulo: d.titulo, quando: d.quando, categoria: d.categoria, tiktok: presas.includes('tiktok') ? i.tiktok : d.tiktok }); this.gravar(); return i;
   }
-  /** Tira da lista daqui. O que está programado no Buffer precisa ser cancelado lá. */
+  /** Exclui da fila as redes que não estão no Buffer (preparadas ou com erro). O que já saiu fica no histórico, e o programado só se cancela lá. */
   remover(id) {
     const i = this.item(id); if (this.enviando.has(id)) throw new Error('Este item está sendo enviado.');
-    if (Object.values(i.redes).some(r => r.estado === 'programado' || INCERTO.includes(r.estado))) throw new Error('Há post programado ou sem confirmação no Buffer. Cancele-o lá primeiro.');
-    if (Object.values(i.redes).some(r => r.estado === 'publicado')) throw new Error('Já foi publicado: fica no histórico.');
-    delete this.e.itens[id]; this.gravar();
+    const redes = Object.keys(i.redes), tirar = redes.filter(r => ['preparado', 'erro'].includes(i.redes[r].estado));
+    if (!tirar.length) throw new Error(redes.every(r => i.redes[r].estado === 'publicado') ? 'Já foi publicado: fica no histórico.' : 'Há post programado ou sem confirmação no Buffer. Cancele-o lá primeiro.');
+    if (tirar.length === redes.length) delete this.e.itens[id];
+    else for (const r of tirar) { delete i.redes[r]; delete i.textos[r]; delete i.canais[r]; }
+    this.gravar();
   }
 
   /** O canal de cada rede, ou o motivo de não dar. A conta é sempre escolhida pela pessoa: o mesmo Buffer pode ter contas de clientes. */

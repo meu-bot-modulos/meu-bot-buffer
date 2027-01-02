@@ -28,6 +28,12 @@ test('falha em uma rede: tentar de novo refaz só ela, sem reenviar o vídeo', a
   o.p.editar(i.id, o.pedido({ redes: ['x'], textos: { x: 'Mais curto' }, quando: '2026-12-29T15:00:00Z' })); assert.equal(i.textos.instagram, 'Legenda'); assert.equal(i.redes.instagram.quando, '2026-12-28T15:00:00.000Z');
   o.f.modo = {}; await o.p.programar(i.id); assert.equal(o.f.posts.length, 3); assert.equal(o.f.envios.length, 1); assert.equal(o.f.posts[2].text, 'Mais curto');
 });
+test('excluir da fila: tira só o que não está no Buffer; o publicado e o programado ficam', async t => {
+  const o = await novo(t), a = o.p.preparar(o.pedido()); o.p.remover(a.id); assert.throws(() => o.p.item(a.id), /Não achei/); assert.equal(o.f.pedidos, 0, 'excluir não fala com o Buffer');
+  const i = o.p.preparar(o.pedido()); o.f.modo.cy = 'recusa'; await o.p.programar(i.id); assert.deepEqual(estados(i), { instagram: 'programado', x: 'programado', youtube: 'erro' });
+  i.redes.x.estado = 'publicado'; o.p.remover(i.id); o.p = o.abrir(); const d = o.p.item(i.id); assert.deepEqual(estados(d), { instagram: 'programado', x: 'publicado' }); assert.deepEqual(Object.keys(d.textos), ['instagram', 'x']); assert.equal(o.f.posts.length, 2);
+  assert.throws(() => o.p.remover(i.id), /Cancele-o lá/); d.redes.instagram.estado = 'publicado'; assert.throws(() => o.p.remover(i.id), /histórico/);
+});
 test('resposta perdida: procura no Buffer antes de repetir, mesmo depois de reabrir', async t => {
   const o = await novo(t), id = o.p.preparar(o.pedido()).id; o.f.modo.cx = 'perdida'; o.f.modo.cy = 'some'; await o.p.programar(id); assert.deepEqual(estados(o.p.item(id)), { instagram: 'programado', x: 'duvida', youtube: 'duvida' });
   assert.throws(() => o.p.remover(id)); o.f.modo = {}; o.p = o.abrir(); await o.p.programar(id);

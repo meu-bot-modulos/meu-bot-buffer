@@ -73,7 +73,7 @@ el('form').onsubmit = async ev => {
 // — lista: só o que ainda não saiu; publicado em todas as redes, o item some sozinho —
 const FRASE = { preparado: 'esperando você programar', criando: 'sem confirmação do Buffer', duvida: 'sem confirmação do Buffer', programado: 'programado', erro: 'não foi' };
 function cartao(i) {
-  const redes = Object.entries(i.redes), faltam = redes.filter(([, r]) => !['programado', 'publicado'].includes(r.estado)), presos = redes.some(([, r]) => !['preparado', 'erro'].includes(r.estado)), tentou = redes.some(([, r]) => r.estado !== 'preparado');
+  const redes = Object.entries(i.redes), faltam = redes.filter(([, r]) => !['programado', 'publicado'].includes(r.estado)), fora = redes.filter(([, r]) => ['preparado', 'erro'].includes(r.estado)), tentou = redes.some(([, r]) => r.estado !== 'preparado');
   const a = novo('article'); a.dataset.id = i.id; a.append(novo('h3', { textContent: i.titulo || i.nome }), novo('p', { className: 'nota', textContent: `${i.nome} · ${quandoTexto(i.quando)}` }));
   a.append(novo('ul', {}, ...redes.filter(([, x]) => x.estado !== 'publicado').map(([r, x]) => {
     const conta = x.conta || contas.find(c => c.id === i.canais[r])?.nome || 'conta não escolhida', li = novo('li', { className: x.erro ? 'erro' : '' }, `${REDES[r].nome} (${conta}): ${FRASE[x.estado]}${x.estado === 'programado' && x.quando !== i.quando ? ` para ${quandoTexto(x.quando)}${x.limite ? ` (o Buffer aceita ${x.limite} por dia no YouTube)` : ''}` : ''}${x.estado === 'preparado' && !i.textos[r] ? ' (sem texto)' : ''}${x.erro ? `. ${x.erro}` : ''} `); return li;
@@ -83,9 +83,15 @@ function cartao(i) {
   const b = novo('div', { className: 'acoes' });
   if (faltam.length && !i.enviando) {
     b.append(novo('button', { type: 'button', textContent: tentou ? 'Tentar de novo' : `Programar em ${faltam.length} ${faltam.length === 1 ? 'rede' : 'redes'}`, onclick: ev => agir(ev, 'programar', i) }), novo('button', { type: 'button', className: 'leve', textContent: 'Editar', onclick: () => editar(i) }));
-    if (!presos) b.append(novo('button', { type: 'button', className: 'leve', textContent: 'Tirar da lista', onclick: ev => agir(ev, 'remover', i) }));
+    if (fora.length) b.append(novo('button', { type: 'button', className: 'leve perigo', textContent: 'Excluir da fila', onclick: () => confirmarExcluir(b, i, fora.length < redes.length ? fora.map(([r]) => REDES[r].nome) : null) }));
   }
   if (b.childElementCount) a.append(b); return a;
+}
+/** Troca os botões do item pela pergunta. `so`: as redes que saem, quando as outras já foram publicadas ou programadas. */
+function confirmarExcluir(b, i, so) {
+  const antes = [...b.childNodes], nao = novo('button', { type: 'button', className: 'leve', textContent: 'Voltar', onclick: () => { b.replaceChildren(...antes); antes.at(-1).focus(); } });
+  b.replaceChildren(novo('p', { className: 'pergunta', role: 'status', textContent: so ? `Excluir da fila: ${so.join(', ')}? As outras redes ficam como estão.` : 'Excluir este item da fila? Os textos dele se perdem.' }),
+    novo('button', { type: 'button', className: 'perigo', textContent: 'Excluir', onclick: ev => agir(ev, 'remover', i) }), nao); nao.focus();
 }
 async function agir(ev, rota, i) { ev.target.disabled = true; erro(''); try { await pedir(rota, { id: i.id }); if (rota === 'remover' && editando === i.id) limpar(); tela = ''; await atualizar(); if (rota === 'programar') for (let k = 0; k < 6 && itens.find(x => x.id === i.id)?.enviando; k++) { await new Promise(ok => setTimeout(ok, 500)); await atualizar(); } } catch (e) { erro(e.message); ev.target.disabled = false; } }
 async function atualizar() {
@@ -93,8 +99,13 @@ async function atualizar() {
   el('itens').replaceChildren(...(itens.length ? itens.map(cartao) : [novo('p', { className: 'nota', textContent: 'Nada na fila. Escolha um vídeo acima e salve.' })]));
 }
 // — os Buffers conectados: a chave entra e nunca volta à página —
+/** "Rede (conta)", na ordem das redes. Se o Buffer não respondeu agora, só os nomes guardados. */
+function contasDe(k) {
+  const ordem = Object.values(REDES), l = contas.filter(c => c.chave === k.id).map(c => ({ c, n: ordem.findIndex(x => x.servico === c.servico) })).sort((a, b) => (a.n < 0) - (b.n < 0) || a.n - b.n);
+  return l.length ? l.map(({ c, n }) => n < 0 ? c.nome : `${ordem[n].nome} (${c.nome})`) : k.contas;
+}
 function encherChaves() {
-  el('chaves').replaceChildren(...chaves.map(k => novo('li', { className: k.erro ? 'erro' : '' }, novo('span', { textContent: `${k.contas.join(', ') || 'Sem contas conectadas'}${k.erro ? ' (o Buffer não aceitou esta chave agora)' : ''}` }),
+  el('chaves').replaceChildren(...chaves.map(k => novo('li', { className: k.erro ? 'erro' : '' }, novo('span', { textContent: `${contasDe(k).join(', ') || 'Sem contas conectadas'}${k.erro ? ' (o Buffer não aceitou esta chave agora)' : ''}` }),
     ...(k.id === 'principal' ? [novo('span', { className: 'nota', textContent: 'chave da página Módulos' })] : []))));
 }
 function avisoChave(m, ruim) { el('chave-aviso').textContent = m; el('chave-aviso').className = ruim ? 'erro' : 'ok'; }
